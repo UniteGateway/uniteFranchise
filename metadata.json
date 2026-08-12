@@ -1,0 +1,6 @@
+{
+  "name": "Unite Solar Franchise Sales & Application App",
+  "description": "Mobile-first Franchise Sales Presentation, Eligibility Calculator, Lead CRM, Site Survey & Franchise Application System for Unite Solar.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
