@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ViewMode, InvestmentRange } from "../types";
+import { generateProspectusPDF } from "../utils/prospectusGenerator";
 import {
   Award,
   TrendingUp,
@@ -18,14 +19,19 @@ import {
   Layers,
   ArrowRight,
   Sparkles,
-  Info
+  Info,
+  Download,
+  Check
 } from "lucide-react";
 
 interface FranchiseBenefitsProps {
   onSelectView: (view: ViewMode) => void;
   franchiseFee: number;
+  districtFranchiseFee?: number;
   serviceProfitShare: number;
+  districtServiceProfitShare?: number;
   billSavingsProfitShare?: number;
+  districtBillSavingsProfitShare?: number;
   productMarginMin: number;
   productMarginMax: number;
 }
@@ -33,12 +39,39 @@ interface FranchiseBenefitsProps {
 export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
   onSelectView,
   franchiseFee,
+  districtFranchiseFee = 1000000,
   serviceProfitShare,
+  districtServiceProfitShare = 25,
   billSavingsProfitShare = 30,
+  districtBillSavingsProfitShare = 50,
   productMarginMin,
   productMarginMax
 }) => {
   const [selectedInvestment, setSelectedInvestment] = useState<InvestmentRange>("₹10–25 Lakhs");
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadSuccess, setDownloadSuccess] = useState(false);
+
+  const handleDownloadProspectus = () => {
+    setIsDownloading(true);
+    try {
+      generateProspectusPDF({
+        franchiseFee,
+        districtFranchiseFee,
+        serviceProfitShare,
+        districtServiceProfitShare,
+        billSavingsProfitShare,
+        districtBillSavingsProfitShare,
+        productMarginMin,
+        productMarginMax
+      });
+      setDownloadSuccess(true);
+      setTimeout(() => setDownloadSuccess(false), 3500);
+    } catch (err) {
+      console.error("Failed to generate prospectus PDF:", err);
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   const investmentOptions: InvestmentRange[] = [
     "₹5–10 Lakhs",
@@ -112,10 +145,29 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
       <div className="container mx-auto max-w-6xl space-y-12">
         
         {/* Header Title */}
-        <div className="text-center max-w-3xl mx-auto space-y-3">
-          <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider">
-            Commercial Structure & Support
-          </span>
+        <div className="text-center max-w-3xl mx-auto space-y-4">
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider">
+              Commercial Structure & Support
+            </span>
+            <button
+              onClick={handleDownloadProspectus}
+              disabled={isDownloading}
+              className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 text-xs font-bold px-3.5 py-1.5 rounded-full shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {downloadSuccess ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Prospectus Downloaded!</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Download Prospectus PDF</span>
+                </>
+              )}
+            </button>
+          </div>
           <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
             Unite Solar Franchise Investment & Benefits
           </h1>
@@ -356,14 +408,22 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
         <div className="bg-gradient-to-r from-emerald-900 to-teal-900 text-white p-8 rounded-3xl text-center space-y-4 shadow-xl">
           <h2 className="text-2xl sm:text-3xl font-black">Ready to Start Your Local Solar Empire?</h2>
           <p className="text-emerald-100 text-xs sm:text-sm max-w-2xl mx-auto">
-            Take the first step today. Fill out our simple store site survey and franchise application.
+            Take the first step today. Download our comprehensive prospectus or fill out our simple store site survey and franchise application.
           </p>
-          <div>
+          <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+            <button
+              onClick={handleDownloadProspectus}
+              disabled={isDownloading}
+              className="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-6 py-3.5 rounded-2xl font-bold text-xs uppercase tracking-wider transition inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              <Download className="w-4 h-4 text-emerald-400" />
+              <span>DOWNLOAD PROSPECTUS BROCHURE</span>
+            </button>
             <button
               onClick={() => onSelectView("apply")}
-              className="bg-[#FF5D00] hover:bg-orange-600 text-white px-8 py-4 rounded-2xl font-bold text-sm uppercase tracking-wider shadow-lg transition inline-flex items-center gap-2"
+              className="bg-[#FF5D00] hover:bg-orange-600 text-white px-8 py-3.5 rounded-2xl font-bold text-xs uppercase tracking-wider shadow-lg transition inline-flex items-center gap-2 cursor-pointer"
             >
-              <Sparkles className="w-5 h-5" />
+              <Sparkles className="w-4 h-4" />
               <span>APPLY FOR UNITE SOLAR FRANCHISE NOW</span>
             </button>
           </div>

@@ -16,7 +16,7 @@ export const ApplicationSuccess: React.FC<ApplicationSuccessProps> = ({
     const text = encodeURIComponent(
       `Hello Unite Solar Team, I have submitted my franchise application!\n\nApplication ID: ${application.id}\nApplicant: ${application.applicant.fullName}\nFirm Name: ${application.business.businessName}\nCity: ${application.applicant.city}`
     );
-    window.open(`https://wa.me/919829012345?text=${text}`, "_blank");
+    window.open(`https://wa.me/919667660773?text=${text}`, "_blank");
   };
 
   const handlePrint = () => {
@@ -95,11 +95,11 @@ export const ApplicationSuccess: React.FC<ApplicationSuccessProps> = ({
             <p className="text-xs text-slate-200">Connect directly with our Franchise Zonal Representative.</p>
           </div>
           <a
-            href="tel:18002008648"
+            href="tel:9667660773"
             className="px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xs rounded-xl flex items-center gap-2 whitespace-nowrap shadow-md"
           >
             <Phone className="w-4 h-4" />
-            <span>Call 1800-200-8648</span>
+            <span>Call +91 96676 60773</span>
           </a>
         </div>
 

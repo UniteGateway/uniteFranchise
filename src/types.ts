@@ -196,9 +196,17 @@ export interface CatalogProduct {
 }
 
 export interface DynamicFranchiseConfig {
-  franchiseFee: number;
+  franchiseFee: number; // Unit Store Fee (5 Lakhs)
   serviceProfitShare: number; // Commercial Installation Profit Share (e.g. 20%)
   billSavingsProfitShare?: number; // Power Bill Net Savings Share (e.g. 30%)
+  
+  // District Master Franchise Rights
+  districtFranchiseFee: number; // District Rights Fee (10 Lakhs)
+  districtServiceProfitShare: number; // District Service Profit Share (25%)
+  districtBillSavingsProfitShare: number; // District Power Bill Share (50%)
+  interTerritorialLeadShare: number; // Inter-territorial business share (12.5%)
+  companyLeadRevenueShare: boolean; // Revenue shared on company leads
+  
   productMarginMin: number;
   productMarginMax: number;
   partnerBrands: PartnerBrand[];
@@ -208,6 +216,22 @@ export interface DynamicFranchiseConfig {
   updatedAt: string;
 }
 
-export type ViewMode = "presentation" | "benefits" | "calculator" | "branding" | "products" | "apply" | "crm" | "admin";
+export interface FranchiseTerritory {
+  id: string;
+  district: string;
+  state: string;
+  status: "Available" | "Completed / Allotted" | "Reserved";
+  rightsType: "District Master Rights (10L)" | "Unit Store Franchise (5L)" | "Both Available";
+  allottedPartnerName?: string;
+  storeName?: string;
+  storeAddress?: string;
+  launchDate?: string;
+  solarPotential: "Ultra High" | "Very High" | "High" | "Moderate";
+  districtPopulation: string;
+  activeCompanyLeads: number;
+  monthlyRevenuePotential: string;
+}
+
+export type ViewMode = "presentation" | "benefits" | "calculator" | "branding" | "products" | "territories" | "apply" | "crm" | "admin";
 
 export type UserRole = "sales" | "partner" | "admin";

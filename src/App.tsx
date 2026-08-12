@@ -13,16 +13,19 @@ import { MultiStepForm } from "./components/ApplicationForm/MultiStepForm";
 import { ApplicationSuccess } from "./components/ApplicationSuccess";
 import { SalesDashboard } from "./components/SalesDashboard";
 import { AdminPanel } from "./components/AdminPanel";
-import { initialSampleApplications, defaultDynamicConfig, initialFollowUps } from "./data/defaultData";
+import { TerritoryDirectory } from "./components/TerritoryDirectory";
+import { initialSampleApplications, defaultDynamicConfig, initialFollowUps, defaultFranchiseTerritories } from "./data/defaultData";
+import { FranchiseTerritory } from "./types";
 
 export function App() {
   const [viewMode, setViewMode] = useState<ViewMode>("presentation");
   const [userRole, setUserRole] = useState<UserRole>("sales");
 
-  // Global state for applications, dynamic config, and followups
+  // Global state for applications, dynamic config, followups, and territories
   const [applications, setApplications] = useState<FranchiseApplication[]>(initialSampleApplications);
   const [dynamicConfig, setDynamicConfig] = useState<DynamicFranchiseConfig>(defaultDynamicConfig);
   const [followUps, setFollowUps] = useState<FollowUpItem[]>(initialFollowUps);
+  const [territories, setTerritories] = useState<FranchiseTerritory[]>(defaultFranchiseTerritories);
   const [submittedApp, setSubmittedApp] = useState<FranchiseApplication | null>(null);
 
   // Fetch initial configuration and applications from Express API
@@ -99,6 +102,12 @@ export function App() {
             <HomeHero
               onSelectView={setViewMode}
               franchiseFee={dynamicConfig.franchiseFee}
+              serviceProfitShare={dynamicConfig.serviceProfitShare}
+              billSavingsProfitShare={dynamicConfig.billSavingsProfitShare}
+              districtFranchiseFee={dynamicConfig.districtFranchiseFee}
+              districtServiceProfitShare={dynamicConfig.districtServiceProfitShare}
+              districtBillSavingsProfitShare={dynamicConfig.districtBillSavingsProfitShare}
+              interTerritorialLeadShare={dynamicConfig.interTerritorialLeadShare}
             />
 
             {/* Interactive Pitch Deck Slide Presentation */}
@@ -111,6 +120,12 @@ export function App() {
               productMarginMax={dynamicConfig.productMarginMax}
               serviceProfitShare={dynamicConfig.serviceProfitShare}
               billSavingsProfitShare={dynamicConfig.billSavingsProfitShare}
+            />
+
+            {/* Available & Completed Territory List Section */}
+            <TerritoryDirectory
+              territories={territories}
+              onSelectView={setViewMode}
             />
 
             {/* Interactive 3D/Canvas Store Front Branding Simulator */}
@@ -132,14 +147,26 @@ export function App() {
           </div>
         )}
 
+        {/* STANDALONE VIEW: TERRITORY & FRANCHISE DIRECTORY */}
+        {viewMode === "territories" && (
+          <TerritoryDirectory
+            territories={territories}
+            onSelectView={setViewMode}
+          />
+        )}
+
         {/* STANDALONE VIEW: FRANCHISE BENEFITS */}
         {viewMode === "benefits" && (
           <FranchiseBenefits
+            onSelectView={setViewMode}
             franchiseFee={dynamicConfig.franchiseFee}
+            districtFranchiseFee={dynamicConfig.districtFranchiseFee}
             productMarginMin={dynamicConfig.productMarginMin}
             productMarginMax={dynamicConfig.productMarginMax}
             serviceProfitShare={dynamicConfig.serviceProfitShare}
+            districtServiceProfitShare={dynamicConfig.districtServiceProfitShare}
             billSavingsProfitShare={dynamicConfig.billSavingsProfitShare}
+            districtBillSavingsProfitShare={dynamicConfig.districtBillSavingsProfitShare}
           />
         )}
 
@@ -179,6 +206,9 @@ export function App() {
             franchiseFee={dynamicConfig.franchiseFee}
             serviceProfitShare={dynamicConfig.serviceProfitShare}
             billSavingsProfitShare={dynamicConfig.billSavingsProfitShare}
+            districtFranchiseFee={dynamicConfig.districtFranchiseFee}
+            districtServiceProfitShare={dynamicConfig.districtServiceProfitShare}
+            districtBillSavingsProfitShare={dynamicConfig.districtBillSavingsProfitShare}
             productMarginMin={dynamicConfig.productMarginMin}
             productMarginMax={dynamicConfig.productMarginMax}
           />
@@ -217,6 +247,15 @@ export function App() {
               <span className="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded font-mono">INDIA</span>
             </div>
             <p className="text-xs text-slate-400">Your Local Solar Business. Powered by Unite Solar.</p>
+            <div className="flex items-center justify-center md:justify-start gap-3 pt-1 text-xs">
+              <a href="tel:9667660773" className="text-emerald-400 font-bold hover:underline">
+                Call: +91 96676 60773
+              </a>
+              <span className="text-slate-600">•</span>
+              <a href="https://wa.me/919667660773?text=Hello%20Unite%20Solar" target="_blank" rel="noreferrer" className="text-emerald-400 font-bold hover:underline">
+                WhatsApp
+              </a>
+            </div>
           </div>
 
           <div className="flex flex-wrap justify-center gap-6 text-xs font-bold text-slate-300">

@@ -792,16 +792,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               
-              {/* Franchise Fee */}
+              {/* Unit Store Franchise Fee */}
               <div className="space-y-2 p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                <label className="text-xs font-bold text-slate-800 block">Franchise Fee (INR)</label>
+                <label className="text-xs font-bold text-slate-800 block">Unit Store Franchise Fee (₹)</label>
                 <input
                   type="number"
                   value={editingConfig.franchiseFee}
                   onChange={(e) => setEditingConfig({ ...editingConfig, franchiseFee: Number(e.target.value) })}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-black"
                 />
-                <span className="text-[10px] text-slate-400">Default: ₹5,00,000</span>
+                <span className="text-[10px] text-slate-400">Default: ₹5,00,000 (Unit Store)</span>
+              </div>
+
+              {/* District Master Rights Fee */}
+              <div className="space-y-2 p-4 bg-emerald-50 rounded-2xl border border-emerald-200">
+                <label className="text-xs font-bold text-emerald-900 block">District Master Rights Fee (₹)</label>
+                <input
+                  type="number"
+                  value={editingConfig.districtFranchiseFee ?? 1000000}
+                  onChange={(e) => setEditingConfig({ ...editingConfig, districtFranchiseFee: Number(e.target.value) })}
+                  className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-xl text-sm font-black text-emerald-900"
+                />
+                <span className="text-[10px] text-emerald-700 font-medium">Default: ₹10,00,000 (District Rights)</span>
               </div>
 
               {/* Product Margin Range */}
@@ -824,28 +836,52 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <span className="text-[10px] text-slate-400">Default: 6% to 10%</span>
               </div>
 
-              {/* Commercial Installation Profit Share */}
+              {/* Unit Store Profit Share */}
               <div className="space-y-2 p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                <label className="text-xs font-bold text-slate-800 block">Commercial Installation Share %</label>
+                <label className="text-xs font-bold text-slate-800 block">Unit Store Profit Share %</label>
                 <input
                   type="number"
                   value={editingConfig.serviceProfitShare}
                   onChange={(e) => setEditingConfig({ ...editingConfig, serviceProfitShare: Number(e.target.value) })}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-black"
                 />
-                <span className="text-[10px] text-slate-400">Option A: 20% Profit Share</span>
+                <span className="text-[10px] text-slate-400">Unit Store: 20% Net Profit Share</span>
               </div>
 
-              {/* Power Bill Savings Share */}
-              <div className="space-y-2 p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                <label className="text-xs font-bold text-slate-800 block">Power Bill Net Savings Share %</label>
+              {/* District Rights Service Profit Share */}
+              <div className="space-y-2 p-4 bg-emerald-50 rounded-2xl border border-emerald-200">
+                <label className="text-xs font-bold text-emerald-900 block">District Rights Profit Share %</label>
                 <input
                   type="number"
-                  value={editingConfig.billSavingsProfitShare ?? 30}
-                  onChange={(e) => setEditingConfig({ ...editingConfig, billSavingsProfitShare: Number(e.target.value) })}
+                  value={editingConfig.districtServiceProfitShare ?? 25}
+                  onChange={(e) => setEditingConfig({ ...editingConfig, districtServiceProfitShare: Number(e.target.value) })}
+                  className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-xl text-sm font-black text-emerald-900"
+                />
+                <span className="text-[10px] text-emerald-700 font-medium">District Rights: 25% Net Profit Share</span>
+              </div>
+
+              {/* District Power Bill Savings Share */}
+              <div className="space-y-2 p-4 bg-emerald-50 rounded-2xl border border-emerald-200">
+                <label className="text-xs font-bold text-emerald-900 block">District Power Bill Savings Share %</label>
+                <input
+                  type="number"
+                  value={editingConfig.districtBillSavingsProfitShare ?? 50}
+                  onChange={(e) => setEditingConfig({ ...editingConfig, districtBillSavingsProfitShare: Number(e.target.value) })}
+                  className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-xl text-sm font-black text-emerald-900"
+                />
+                <span className="text-[10px] text-emerald-700 font-medium">District Rights: 50% Power Bill Net Savings Share</span>
+              </div>
+
+              {/* Inter-Territorial Business Lead Share */}
+              <div className="space-y-2 p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                <label className="text-xs font-bold text-slate-800 block">Inter-Territorial Lead Share %</label>
+                <input
+                  type="number"
+                  value={editingConfig.interTerritorialLeadShare ?? 12.5}
+                  onChange={(e) => setEditingConfig({ ...editingConfig, interTerritorialLeadShare: Number(e.target.value) })}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-black"
                 />
-                <span className="text-[10px] text-slate-400">Option B: 30% Power Bill Savings</span>
+                <span className="text-[10px] text-slate-400">Lead basis commission: 12.5%</span>
               </div>
 
             </div>

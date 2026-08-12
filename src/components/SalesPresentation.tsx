@@ -241,18 +241,22 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
 
             {/* Dual Revenue Model Highlight Banner */}
             <div className="grid sm:grid-cols-2 gap-4">
-              <div className="p-5 bg-emerald-600 rounded-2xl text-white shadow-lg shadow-emerald-100 relative overflow-hidden">
+              <div className="p-5 bg-emerald-700 rounded-2xl text-white shadow-lg shadow-emerald-100 relative overflow-hidden">
                 <div className="absolute -right-4 -bottom-4 w-20 h-20 bg-white opacity-10 rounded-full"></div>
-                <p className="text-[10px] font-bold uppercase tracking-widest opacity-80 mb-1">Commercial Revenue Stream A</p>
-                <h3 className="text-2xl font-black mb-1">20% Profit Share</h3>
-                <p className="text-xs opacity-90 font-medium">Earn 20% profit share on every commercial solar installation executed in your territory.</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest opacity-80 mb-1">Unit Store Franchise (₹5 Lakhs Fee)</p>
+                <h3 className="text-xl font-black mb-1">20% Net Profit Share</h3>
+                <p className="text-xs opacity-90 font-medium">Earn 20% Net Profit Share on services & 30% on Power Bill Net Savings.</p>
               </div>
 
-              <div className="p-5 bg-slate-900 rounded-2xl text-white shadow-lg shadow-slate-200 relative overflow-hidden">
-                <div className="absolute -right-4 -bottom-4 w-20 h-20 bg-emerald-500 opacity-10 rounded-full"></div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-400 mb-1">Commercial Revenue Stream B</p>
-                <h3 className="text-2xl font-black mb-1">30% Power Bill Share</h3>
-                <p className="text-xs text-slate-300 font-medium leading-relaxed">Earn 30% on power bill net savings from installed solar systems for commercial clients.</p>
+              <div className="p-5 bg-gradient-to-br from-slate-900 to-emerald-950 rounded-2xl text-white shadow-lg shadow-slate-200 border-2 border-orange-500 relative overflow-hidden">
+                <div className="absolute top-0 right-0 bg-[#FF5D00] text-white text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-bl-xl">
+                  MASTER RIGHTS
+                </div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-orange-400 mb-1">District Master Rights (₹10 Lakhs Fee)</p>
+                <h3 className="text-xl font-black mb-1">25% Profit + 50% Bill Savings</h3>
+                <p className="text-xs text-slate-300 font-medium leading-relaxed">
+                  25% Net Profit Share, 50% Power Bill Share, Company Leads Revenue Shared + 12.5% Inter-Territorial Business.
+                </p>
               </div>
             </div>
 

@@ -57,12 +57,37 @@ export const Step5Investment: React.FC<Step5Props> = ({ data, onChange, onNext, 
         {/* Additional Fields */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
           
-          {/* Franchise Fee Readiness */}
-          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
-            <div className="flex items-center justify-between">
+          {/* Franchise Fee & Rights Selection */}
+          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+            <span className="text-xs font-bold text-slate-800 block">Preferred Franchise Rights Model</span>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div
+                onClick={() => onChange({ franchiseFeeReadiness: true })}
+                className="p-3 bg-white rounded-xl border border-emerald-300 shadow-xs cursor-pointer hover:border-emerald-500 transition"
+              >
+                <div className="flex items-center justify-between text-xs font-bold text-slate-900">
+                  <span>Unit Store Franchise</span>
+                  <span className="text-emerald-700">₹5 Lakhs</span>
+                </div>
+                <p className="text-[10px] text-slate-500 mt-1">20% Net Profit Share on Services + 30% Power Bill Share</p>
+              </div>
+
+              <div
+                onClick={() => onChange({ franchiseFeeReadiness: true })}
+                className="p-3 bg-emerald-900 text-white rounded-xl border border-emerald-600 shadow-xs cursor-pointer hover:border-orange-400 transition"
+              >
+                <div className="flex items-center justify-between text-xs font-black text-white">
+                  <span className="text-orange-400">District Master Rights</span>
+                  <span>₹10 Lakhs</span>
+                </div>
+                <p className="text-[10px] text-emerald-200 mt-1">25% Net Profit Share + 50% Power Bill Net Savings Share + Company Leads</p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
               <div>
-                <span className="text-xs font-bold text-slate-800 block">5-Year Licence Fee Readiness</span>
-                <span className="text-[11px] text-slate-500">Ready for ₹5,00,000 5-Year Licence Fee upon approval?</span>
+                <span className="text-xs font-bold text-slate-800 block">Licence Fee Readiness</span>
+                <span className="text-[11px] text-slate-500">Ready to pay the 5-Year Licence Fee upon approval?</span>
               </div>
               <input
                 type="checkbox"

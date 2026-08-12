@@ -15,7 +15,8 @@ import {
   Phone,
   UserCheck,
   Building2,
-  Sparkles
+  Sparkles,
+  MapPin
 } from "lucide-react";
 
 interface NavbarProps {
@@ -54,6 +55,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: "presentation", label: "Sales Pitch", icon: Presentation },
     { id: "benefits", label: "Franchise Benefits", icon: ShieldCheck },
     { id: "calculator", label: "ROI Calculator", icon: Calculator },
+    { id: "territories", label: "Franchise Directory", icon: MapPin },
     { id: "branding", label: "Store Brand", icon: Store },
     { id: "products", label: "Product Ecosystem", icon: Grid },
     { id: "apply", label: "Application Form", icon: FileSpreadsheet },
@@ -81,10 +83,21 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           <div className="flex items-center gap-4 text-slate-300">
-            <div className="flex items-center gap-1.5 text-[11px] hover:text-white transition">
+            <a
+              href="tel:9667660773"
+              className="flex items-center gap-1.5 text-[11px] hover:text-emerald-400 transition font-bold"
+            >
               <Phone className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Helpline: +91 1800-200-8648</span>
-            </div>
+              <span>Helpline: +91 96676 60773</span>
+            </a>
+            <a
+              href="https://wa.me/919667660773?text=Hello%20Unite%20Solar%20Team%2C%20I%20am%20interested%20in%20Franchise%20Opportunities"
+              target="_blank"
+              rel="noreferrer"
+              className="hidden lg:flex items-center gap-1.5 text-[11px] bg-emerald-700/80 hover:bg-emerald-600 text-white px-2.5 py-0.5 rounded-full transition font-semibold"
+            >
+              <span>WhatsApp Us</span>
+            </a>
 
             {/* Quick Role Toggle Pill */}
             <div className="hidden md:flex items-center bg-slate-800 p-0.5 rounded-full text-[11px] border border-slate-700">

@@ -1,15 +1,17 @@
-import React from "react";
+import React, { useMemo } from "react";
 
 interface LogoProps {
   className?: string;
   variant?: "light" | "dark";
   size?: "sm" | "md" | "lg" | "xl";
+  showTagline?: boolean;
 }
 
 export const Logo: React.FC<LogoProps> = ({
   className = "",
   variant = "light",
   size = "md",
+  showTagline = true,
 }) => {
   const sizeMap = {
     sm: "h-8",
@@ -21,36 +23,49 @@ export const Logo: React.FC<LogoProps> = ({
   const textColor = variant === "dark" ? "text-white" : "text-slate-900";
   const subTextColor = variant === "dark" ? "text-slate-200" : "text-slate-900";
 
+  // Pre-generate golden spiral (phyllotaxis) sunburst dots matching Unite Solar official logo
+  const sunburstDots = useMemo(() => {
+    const dots = [];
+    const goldenAngle = 137.508 * (Math.PI / 180);
+    const c = 5.2; // radius multiplier
+    const minR = 16; // inner cutout
+    const maxR = 58; // outer boundary
+
+    let added = 0;
+    for (let i = 1; added < 115 && i < 220; i++) {
+      const r = c * Math.sqrt(i);
+      if (r >= minR && r <= maxR) {
+        const theta = i * goldenAngle;
+        const cx = 70 + r * Math.cos(theta);
+        const cy = 70 + r * Math.sin(theta);
+        // Radius scales smoothly from inside to outside
+        const dotR = 1.3 + ((r - minR) / (maxR - minR)) * 1.7;
+        dots.push({ cx: cx.toFixed(2), cy: cy.toFixed(2), r: dotR.toFixed(2), id: i });
+        added++;
+      }
+    }
+    return dots;
+  }, []);
+
   return (
     <div className={`inline-flex items-center gap-3 ${sizeMap[size]} ${className}`}>
-      {/* Sun Cluster Emblem matching Unite Solar original brand logo */}
+      {/* Sunburst Phyllotaxis Dot Matrix Emblem */}
       <svg
-        viewBox="0 0 160 160"
+        viewBox="0 0 140 140"
         className="h-full w-auto flex-shrink-0"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <g id="unite-sun-cluster">
-          {/* 10 Orange Dots in 5 Radial Pairs */}
-          {/* Pair 1 - Top Right */}
-          <circle cx="112" cy="52" r="13" fill="#FF5D00" />
-          <circle cx="92" cy="40" r="13" fill="#FF5D00" />
-
-          {/* Pair 2 - Right Mid */}
-          <circle cx="128" cy="92" r="13" fill="#FF5D00" />
-          <circle cx="106" cy="104" r="13" fill="#FF5D00" />
-
-          {/* Pair 3 - Bottom Left */}
-          <circle cx="80" cy="138" r="13" fill="#FF5D00" />
-          <circle cx="58" cy="120" r="13" fill="#FF5D00" />
-
-          {/* Pair 4 - Left Mid */}
-          <circle cx="34" cy="84" r="13" fill="#FF5D00" />
-          <circle cx="56" cy="72" r="13" fill="#FF5D00" />
-
-          {/* Pair 5 - Top Left */}
-          <circle cx="68" cy="30" r="13" fill="#FF5D00" />
-          <circle cx="86" cy="18" r="13" fill="#FF5D00" />
+        <g id="unite-sunburst">
+          {sunburstDots.map((dot) => (
+            <circle
+              key={dot.id}
+              cx={dot.cx}
+              cy={dot.cy}
+              r={dot.r}
+              fill="#FF5D00"
+            />
+          ))}
         </g>
       </svg>
 
@@ -58,16 +73,23 @@ export const Logo: React.FC<LogoProps> = ({
       <div className="flex flex-col justify-center leading-none">
         <div className={`font-black tracking-tight text-2xl sm:text-3xl font-sans ${textColor} flex items-baseline`}>
           <span>un</span>
-          <span className="relative inline-block">
-            i
-            <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-[#FF5D00] rounded-full"></span>
+          <span className="relative inline-block mx-[0.5px]">
+            <span className="opacity-0">i</span>
+            {/* Custom orange dot i */}
+            <span className="absolute inset-0 flex flex-col items-center justify-between">
+              <span className="w-[6px] h-[6px] sm:w-[7px] sm:h-[7px] bg-[#FF5D00] rounded-full mt-[3px]"></span>
+              <span className="w-[4px] h-[13px] sm:w-[4.5px] sm:h-[15px] bg-current rounded-xs mb-[1px]"></span>
+            </span>
           </span>
           <span>te</span>
         </div>
-        <div className={`font-bold tracking-[0.25em] text-xs sm:text-sm uppercase font-sans ${subTextColor} mt-0.5`}>
-          SOLAR
-        </div>
+        {showTagline && (
+          <div className={`font-extrabold tracking-[0.38em] text-[10px] sm:text-xs uppercase font-sans ${subTextColor} mt-0.5 pl-0.5`}>
+            SOLAR
+          </div>
+        )}
       </div>
     </div>
   );
 };
+

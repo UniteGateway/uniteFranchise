@@ -1,28 +1,40 @@
 import React, { useState } from "react";
 import { ViewMode } from "../types";
-import { Calculator, TrendingUp, DollarSign, Award, Sparkles, ShieldCheck, ArrowRight } from "lucide-react";
+import { Calculator, TrendingUp, DollarSign, Award, Sparkles, ShieldCheck, ArrowRight, Award as Crown, CheckCircle2 } from "lucide-react";
 
 interface BusinessCalculatorProps {
   onSelectView: (view: ViewMode) => void;
   franchiseFee: number;
   serviceProfitShare: number;
   billSavingsProfitShare?: number;
+  districtFranchiseFee?: number;
+  districtServiceProfitShare?: number;
+  districtBillSavingsProfitShare?: number;
   productMarginMin: number;
   productMarginMax: number;
 }
 
 export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
   onSelectView,
-  franchiseFee,
-  serviceProfitShare,
+  franchiseFee = 500000,
+  serviceProfitShare = 20,
   billSavingsProfitShare = 30,
+  districtFranchiseFee = 1000000,
+  districtServiceProfitShare = 25,
+  districtBillSavingsProfitShare = 50,
   productMarginMin,
   productMarginMax
 }) => {
-  const [monthlyFootfall, setMonthlyFootfall] = useState<number>(150);
+  const [selectedModel, setSelectedModel] = useState<"unit" | "district">("district");
+  const [monthlyFootfall, setMonthlyFootfall] = useState<number>(180);
   const [conversionRatePercent, setConversionRatePercent] = useState<number>(4);
-  const [avgProjectValueLakhs, setAvgProjectValueLakhs] = useState<number>(2.5); // 2.5 Lakhs for ~5kW rooftop
+  const [avgProjectValueLakhs, setAvgProjectValueLakhs] = useState<number>(3.0); // 3.0 Lakhs for ~6kW rooftop
   const [commercialShareMode, setCommercialShareMode] = useState<"installation" | "bill_savings">("installation");
+
+  // Effective parameters based on selected model
+  const activeFee = selectedModel === "unit" ? franchiseFee : districtFranchiseFee;
+  const activeServiceProfitShare = selectedModel === "unit" ? serviceProfitShare : districtServiceProfitShare;
+  const activeBillSavingsShare = selectedModel === "unit" ? billSavingsProfitShare : districtBillSavingsProfitShare;
 
   // Calculations
   const monthlySolarLeads = Math.round((monthlyFootfall * conversionRatePercent) / 100);
@@ -34,14 +46,14 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
 
   // Commercial revenue calculation based on selected mode
   const monthlyServiceEarning = commercialShareMode === "installation"
-    ? (monthlyTotalTurnoverLakhs * 100000 * 0.15 * (serviceProfitShare / 100))
-    : (monthlyTotalTurnoverLakhs * 100000 * 0.12 * (billSavingsProfitShare / 100));
+    ? (monthlyTotalTurnoverLakhs * 100000 * 0.15 * (activeServiceProfitShare / 100))
+    : (monthlyTotalTurnoverLakhs * 100000 * 0.12 * (activeBillSavingsShare / 100));
 
   const totalMonthlyEarning = monthlyProductMarginEarning + monthlyServiceEarning;
   const annualEarning = totalMonthlyEarning * 12;
 
   // Payback period in months
-  const paybackMonths = totalMonthlyEarning > 0 ? (franchiseFee / totalMonthlyEarning).toFixed(1) : "N/A";
+  const paybackMonths = totalMonthlyEarning > 0 ? (activeFee / totalMonthlyEarning).toFixed(1) : "N/A";
 
   return (
     <div className="bg-slate-50 min-h-screen py-10 px-4">
@@ -50,14 +62,43 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto space-y-3">
           <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider">
-            Financial Potential Tool
+            Financial ROI Calculator
           </span>
           <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-            Calculate Your Local Business Potential
+            Calculate Your Business Earnings & Payback
           </h1>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-            Estimate your monthly product margin and service profit share earnings based on your shop's customer footprint.
+            Compare earnings for <strong className="text-slate-900">Unit Store Franchise (₹5 Lakhs)</strong> vs <strong className="text-slate-900">District Master Rights (₹10 Lakhs)</strong>.
           </p>
+        </div>
+
+        {/* MODEL TOGGLE SWITCHER */}
+        <div className="bg-white p-2 sm:p-3 rounded-2xl border border-slate-200 shadow-sm max-w-2xl mx-auto flex gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedModel("unit")}
+            className={`flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 ${
+              selectedModel === "unit"
+                ? "bg-slate-900 text-white shadow-md"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <span>Unit Store (₹5 Lakhs)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedModel("district")}
+            className={`flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 ${
+              selectedModel === "district"
+                ? "bg-emerald-600 text-white shadow-md shadow-emerald-200"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <Crown className="w-4 h-4 text-orange-400" />
+            <span>District Master Rights (₹10 Lakhs)</span>
+          </button>
         </div>
 
         {/* CALCULATOR INTERFACE */}
@@ -68,6 +109,24 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
             {/* Input Sliders Left */}
             <div className="lg:col-span-7 space-y-6">
               
+              {/* Active Model Indicator */}
+              <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] uppercase font-black tracking-widest text-emerald-700 block">Active Model Selected:</span>
+                  <span className="font-black text-slate-900 text-sm sm:text-base">
+                    {selectedModel === "district" ? "District Master Rights (₹10 Lakhs Fee)" : "Unit Store Franchise (₹5 Lakhs Fee)"}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-xs font-bold text-orange-600 block">
+                    {activeServiceProfitShare}% Net Profit Share
+                  </span>
+                  <span className="text-[10px] text-slate-500">
+                    {activeBillSavingsShare}% Power Bill Share
+                  </span>
+                </div>
+              </div>
+
               {/* Slider 1: Monthly Footfall */}
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-bold text-slate-900">
@@ -129,7 +188,7 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
                 />
                 <div className="flex justify-between text-[10px] text-slate-400">
                   <span>₹1.5L (3kW Home)</span>
-                  <span>₹2.5L (5kW Rooftop)</span>
+                  <span>₹3.0L (6kW Rooftop)</span>
                   <span>₹10L+ (Commercial)</span>
                 </div>
               </div>
@@ -150,7 +209,7 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
                     }`}
                   >
                     <div className="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold">Option A</div>
-                    <div className="text-xs font-black">{serviceProfitShare}% Profit Share</div>
+                    <div className="text-xs font-black">{activeServiceProfitShare}% Profit Share</div>
                     <div className="text-[10px] text-slate-500">On Commercial Installation</div>
                   </button>
 
@@ -164,14 +223,14 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
                     }`}
                   >
                     <div className="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold">Option B</div>
-                    <div className="text-xs font-black">{billSavingsProfitShare}% Bill Net Savings</div>
-                    <div className="text-[10px] text-slate-500">On Power Bill Savings</div>
+                    <div className="text-xs font-black">{activeBillSavingsShare}% Bill Savings</div>
+                    <div className="text-[10px] text-slate-500">On Net Power Bill Savings</div>
                   </button>
                 </div>
               </div>
 
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 space-y-1">
-                <span className="font-bold text-slate-900">Calculated Monthly Solar Installs:</span>
+                <span className="font-bold text-slate-900">Calculated Monthly Solar Projects:</span>
                 <p className="text-sm font-black text-emerald-800">
                   ~{monthlySolarLeads} Projects / Month (~₹{(monthlyTotalTurnoverLakhs).toFixed(1)} Lakhs Monthly Business Volume)
                 </p>
@@ -184,7 +243,7 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
               
               <div className="border-b border-slate-800 pb-4">
                 <span className="text-xs uppercase font-bold text-emerald-400 tracking-wider">
-                  Projected Monthly Net Revenue
+                  Projected Monthly Net Earnings
                 </span>
                 <div className="text-3xl sm:text-4xl font-black text-white mt-1">
                   ₹{Math.round(totalMonthlyEarning).toLocaleString("en-IN")}
@@ -199,7 +258,7 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
                 </div>
 
                 <div className="p-3 bg-slate-800/80 rounded-xl flex justify-between items-center border border-slate-700/60">
-                  <span className="text-slate-300">Service Profit Share ({serviceProfitShare}%):</span>
+                  <span className="text-slate-300">Service Profit Share ({activeServiceProfitShare}%):</span>
                   <span className="font-bold text-orange-400">₹{Math.round(monthlyServiceEarning).toLocaleString("en-IN")}</span>
                 </div>
 
