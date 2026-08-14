@@ -14,6 +14,14 @@ import { ApplicationSuccess } from "./components/ApplicationSuccess";
 import { SalesDashboard } from "./components/SalesDashboard";
 import { AdminPanel } from "./components/AdminPanel";
 import { TerritoryDirectory } from "./components/TerritoryDirectory";
+import { PilotControlTower } from "./components/PilotControlTower";
+import { EnterpriseOperatingSystem } from "./components/EnterpriseOperatingSystem";
+import { PartnerAppView } from "./components/PartnerAppView";
+import { CustomerAppView } from "./components/CustomerAppView";
+import { EcosystemMarketplaceView } from "./components/EcosystemMarketplaceView";
+import { AIEngineControlTower } from "./components/AIEngineControlTower";
+import { NationalFranchiseNetworkView } from "./components/NationalFranchiseNetworkView";
+import { UniteEnergyMarketplaceView } from "./components/UniteEnergyMarketplaceView";
 import { initialSampleApplications, defaultDynamicConfig, initialFollowUps, defaultFranchiseTerritories } from "./data/defaultData";
 import { FranchiseTerritory } from "./types";
 
@@ -115,6 +123,7 @@ export function App() {
 
             {/* Financial & Support Franchise Benefits */}
             <FranchiseBenefits
+              onSelectView={setViewMode}
               franchiseFee={dynamicConfig.franchiseFee}
               productMarginMin={dynamicConfig.productMarginMin}
               productMarginMax={dynamicConfig.productMarginMax}
@@ -129,7 +138,7 @@ export function App() {
             />
 
             {/* Interactive 3D/Canvas Store Front Branding Simulator */}
-            <StoreBrandingMockup />
+            <StoreBrandingMockup onSelectView={setViewMode} />
 
             {/* Product & Partner Brands Catalog */}
             <ProductEcosystem
@@ -140,7 +149,7 @@ export function App() {
             />
 
             {/* Competitive Comparison Matrix */}
-            <WhyUniteSolar />
+            <WhyUniteSolar onSelectView={setViewMode} />
 
             {/* 30-Second Store Eligibility Diagnostic Tool */}
             <StoreEligibility onSelectView={setViewMode} />
@@ -171,7 +180,7 @@ export function App() {
         )}
 
         {/* STANDALONE VIEW: STORE BRANDING MOCKUP */}
-        {viewMode === "branding" && <StoreBrandingMockup />}
+        {viewMode === "branding" && <StoreBrandingMockup onSelectView={setViewMode} />}
 
         {/* STANDALONE VIEW: PRODUCT ECOSYSTEM */}
         {viewMode === "products" && (
@@ -225,6 +234,66 @@ export function App() {
           />
         )}
 
+        {/* VIEW 5B: PHASE 2 PILOT CONTROL TOWER */}
+        {viewMode === "pilot" && (
+          <PilotControlTower
+            applications={applications}
+            followUps={followUps}
+            config={dynamicConfig}
+            onUpdateStatus={handleUpdateStatus}
+            onSelectView={setViewMode}
+          />
+        )}
+
+        {/* VIEW 5C: PHASE 3 ENTERPRISE BUSINESS OPERATING SYSTEM */}
+        {viewMode === "enterprise" && (
+          <EnterpriseOperatingSystem
+            onNavigateView={setViewMode}
+          />
+        )}
+
+        {/* VIEW 5D: PHASE 4 PARTNER MOBILE APPLICATION */}
+        {viewMode === "partner_app" && (
+          <PartnerAppView
+            onNavigateView={setViewMode}
+          />
+        )}
+
+        {/* VIEW 5E: PHASE 4 CUSTOMER PORTAL */}
+        {viewMode === "customer_app" && (
+          <CustomerAppView
+            onNavigateView={setViewMode}
+          />
+        )}
+
+        {/* VIEW 5F: PHASE 4 NATIONAL MAPS & ENERGY MARKETPLACE */}
+        {viewMode === "ecosystem_marketplace" && (
+          <EcosystemMarketplaceView
+            onNavigateView={setViewMode}
+          />
+        )}
+
+        {/* VIEW 5G: PHASE 4 AI ENGINE & GOVERNANCE CONTROL TOWER */}
+        {viewMode === "ai_engine" && (
+          <AIEngineControlTower
+            onNavigateView={setViewMode}
+          />
+        )}
+
+        {/* VIEW 5H: PHASE 5 NATIONAL FRANCHISE NETWORK & MULTI-STATE SCALE */}
+        {viewMode === "national_network" && (
+          <NationalFranchiseNetworkView
+            onNavigateView={setViewMode}
+          />
+        )}
+
+        {/* VIEW 5I: PHASE 6 UNITE ENERGY MARKETPLACE & RENEWABLE EXCHANGE */}
+        {viewMode === "unite_energy" && (
+          <UniteEnergyMarketplaceView
+            onNavigateView={setViewMode}
+          />
+        )}
+
         {/* VIEW 6: CORPORATE ADMIN PANEL */}
         {viewMode === "admin" && (
           <AdminPanel
@@ -263,6 +332,8 @@ export function App() {
             <button onClick={() => setViewMode("apply")} className="hover:text-emerald-400">Apply Now</button>
             <button onClick={() => setViewMode("calculator")} className="hover:text-emerald-400">ROI Calculator</button>
             <button onClick={() => setViewMode("crm")} className="hover:text-emerald-400">Sales CRM</button>
+            <button onClick={() => setViewMode("pilot")} className="hover:text-emerald-400 text-orange-400">Pilot Tower (Phase 2)</button>
+            <button onClick={() => setViewMode("national_network")} className="hover:text-amber-400 text-amber-400 font-extrabold">National Scale (Phase 5)</button>
             <button onClick={() => setViewMode("admin")} className="hover:text-emerald-400">Admin HQ</button>
           </div>
 

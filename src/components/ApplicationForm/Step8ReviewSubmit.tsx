@@ -18,9 +18,19 @@ export const Step8ReviewSubmit: React.FC<Step8Props> = ({
   onPrev,
   isSubmitting = false
 }) => {
+  const [check1, setCheck1] = useState(false);
+  const [check2, setCheck2] = useState(false);
+  const [check3, setCheck3] = useState(false);
+
+  const allChecked = check1 && check2 && check3;
+
+  React.useEffect(() => {
+    onAgreeChange(allChecked);
+  }, [allChecked, onAgreeChange]);
+
   const handleSubmitClick = () => {
-    if (!application.termsAgreed) {
-      alert("Please agree to the terms and conditions before submitting");
+    if (!allChecked) {
+      alert("Please accept all three declarations before submitting");
       return;
     }
 
@@ -119,18 +129,46 @@ export const Step8ReviewSubmit: React.FC<Step8Props> = ({
           <li>Product margins (6–10%) and service profit share (20%) vary by product category and commercial arrangement.</li>
         </ul>
 
-        {/* Agreement Checkbox */}
-        <div className="pt-2 border-t border-amber-200/80 flex items-start gap-2">
-          <input
-            type="checkbox"
-            id="termsAgree"
-            checked={application.termsAgreed}
-            onChange={(e) => onAgreeChange(e.target.checked)}
-            className="w-5 h-5 accent-emerald-600 rounded cursor-pointer mt-0.5 flex-shrink-0"
-          />
-          <label htmlFor="termsAgree" className="text-xs font-bold text-amber-950 cursor-pointer">
-            I agree to the above terms and wish to submit my franchise application to Unite Solar.
-          </label>
+        {/* Agreement Declarations */}
+        <div className="pt-3 border-t border-amber-200/80 space-y-2">
+          <div className="flex items-start gap-2.5">
+            <input
+              type="checkbox"
+              id="termsAgree1"
+              checked={check1}
+              onChange={(e) => setCheck1(e.target.checked)}
+              className="w-4 h-4 accent-emerald-600 rounded cursor-pointer mt-0.5 flex-shrink-0"
+            />
+            <label htmlFor="termsAgree1" className="text-[11px] font-semibold text-amber-950 cursor-pointer leading-snug">
+              I confirm that the information provided is accurate and complete.
+            </label>
+          </div>
+
+          <div className="flex items-start gap-2.5">
+            <input
+              type="checkbox"
+              id="termsAgree2"
+              checked={check2}
+              onChange={(e) => setCheck2(e.target.checked)}
+              className="w-4 h-4 accent-emerald-600 rounded cursor-pointer mt-0.5 flex-shrink-0"
+            />
+            <label htmlFor="termsAgree2" className="text-[11px] font-semibold text-amber-950 cursor-pointer leading-snug">
+              I understand that franchise approval, territory allocation, financing and commercial terms are subject to Unite Solar’s evaluation, applicable agreements and eligibility conditions.
+            </label>
+          </div>
+
+          <div className="flex items-start gap-2.5">
+            <input
+              type="checkbox"
+              id="termsAgree3"
+              checked={check3}
+              onChange={(e) => setCheck3(e.target.checked)}
+              className="w-4 h-4 accent-emerald-600 rounded cursor-pointer mt-0.5 flex-shrink-0"
+            />
+            <label htmlFor="termsAgree3" className="text-[11px] font-semibold text-amber-950 cursor-pointer leading-snug">
+              I understand that displayed margins/profit-sharing are indicative commercial terms and actual earnings depend on business performance, applicable costs, products, projects and agreed terms.
+            </label>
+          </div>
         </div>
       </div>
 

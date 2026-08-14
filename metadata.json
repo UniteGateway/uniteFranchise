@@ -1,6 +1,6 @@
 {
   "name": "Unite Solar Franchise Sales & Application App",
-  "description": "Mobile-first Franchise Sales Presentation, Eligibility Calculator, Lead CRM, Site Survey & Franchise Application System for Unite Solar.",
+  "description": "Unite Solar National Franchise Platform & Unite Energy Marketplace: Renewable Project Exchange, C&I Energy Buyers, Matching Engine, EPC & Equipment Supply Chain, BESS & EV Charging, Digital Deal Rooms, Group Captive Rule 4 Compliance, and Franchise Originator Desk.",
   "requestFramePermissions": ["camera", "geolocation"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

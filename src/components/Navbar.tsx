@@ -16,7 +16,15 @@ import {
   UserCheck,
   Building2,
   Sparkles,
-  MapPin
+  MapPin,
+  Sliders,
+  BarChart3,
+  Smartphone,
+  Sun,
+  ShoppingBag,
+  Brain,
+  Globe,
+  Zap
 } from "lucide-react";
 
 interface NavbarProps {
@@ -51,16 +59,22 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
-  const navItems: { id: ViewMode; label: string; icon: React.FC<{ className?: string }> }[] = [
-    { id: "presentation", label: "Sales Pitch", icon: Presentation },
-    { id: "benefits", label: "Franchise Benefits", icon: ShieldCheck },
-    { id: "calculator", label: "ROI Calculator", icon: Calculator },
-    { id: "territories", label: "Franchise Directory", icon: MapPin },
-    { id: "branding", label: "Store Brand", icon: Store },
-    { id: "products", label: "Product Ecosystem", icon: Grid },
-    { id: "apply", label: "Application Form", icon: FileSpreadsheet },
+  const navItems: { id: ViewMode; label: string; icon: React.FC<{ className?: string }>; badge?: string }[] = [
+    { id: "presentation", label: "Pitch", icon: Presentation },
+    { id: "benefits", label: "Benefits", icon: ShieldCheck },
+    { id: "calculator", label: "ROI Calc", icon: Calculator },
+    { id: "territories", label: "Directory", icon: MapPin },
+    { id: "products", label: "Products", icon: Grid },
     { id: "crm", label: "Sales CRM", icon: LayoutDashboard },
-    { id: "admin", label: "Admin Panel", icon: Settings },
+    { id: "pilot", label: "Pilot Tower", icon: Sliders },
+    { id: "enterprise", label: "Enterprise OS", icon: BarChart3 },
+    { id: "partner_app", label: "Partner App", icon: Smartphone, badge: "P4" },
+    { id: "customer_app", label: "Customer Portal", icon: Sun, badge: "P4" },
+    { id: "ecosystem_marketplace", label: "Marketplace & Maps", icon: ShoppingBag, badge: "P4" },
+    { id: "ai_engine", label: "AI Engine", icon: Brain, badge: "AI" },
+    { id: "national_network", label: "National Scale", icon: Globe, badge: "P5" },
+    { id: "unite_energy", label: "Unite Energy", icon: Zap, badge: "P6" },
+    { id: "admin", label: "Admin HQ", icon: Settings },
   ];
 
   const handleNavClick = (view: ViewMode) => {

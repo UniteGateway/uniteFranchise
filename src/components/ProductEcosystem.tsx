@@ -233,9 +233,9 @@ export const ProductEcosystem: React.FC<ProductEcosystemProps> = ({
                   {/* Price & Action */}
                   <div className="p-4 bg-white border-t border-slate-200 flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] text-slate-400 block line-through">MRP: ₹{p.mrp.toLocaleString("en-IN")}</span>
+                      <span className="text-[10px] text-slate-400 block line-through">MRP: ₹{(p.mrp ?? 0).toLocaleString("en-IN")}</span>
                       <div className="text-sm font-black text-emerald-800">
-                        ₹{p.dealerPrice.toLocaleString("en-IN")}
+                        ₹{(p.dealerPrice ?? p.sellingPrice ?? 0).toLocaleString("en-IN")}
                         <span className="text-[9px] font-normal text-slate-500 ml-1">(Franchise Rate)</span>
                       </div>
                     </div>

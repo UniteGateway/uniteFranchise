@@ -1,0 +1,522 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Internal staff, sales executives, managers, and franchise partner accounts",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "name": { "type": "string", "description": "Full Name" },
+        "email": { "type": "string", "format": "email", "description": "Email address" },
+        "phone": { "type": "string", "description": "Mobile phone number" },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN", "SALES_MANAGER", "SALES_EXECUTIVE", "FRANCHISE_REVIEWER", "FINANCE", "TECHNICAL_TEAM", "CUSTOMER_CARE", "STOCK_MANAGER", "FRANCHISE_PARTNER"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE", "SUSPENDED"] },
+        "photoUrl": { "type": "string", "description": "Profile picture URL" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" },
+        "lastLoginAt": { "type": "string" }
+      },
+      "required": ["uid", "name", "email", "role", "status"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Franchise prospective inquiries gathered by field sales or digital inquiries",
+      "type": "object",
+      "properties": {
+        "leadNumber": { "type": "string", "description": "Formatted lead identifier (e.g., US-LD-2026-000001)" },
+        "name": { "type": "string", "description": "Contact person name" },
+        "phone": { "type": "string", "description": "10-digit mobile number" },
+        "whatsapp": { "type": "string", "description": "WhatsApp communication number" },
+        "email": { "type": "string", "description": "Email address" },
+        "businessName": { "type": "string", "description": "Existing enterprise or dealership name" },
+        "businessType": { "type": "string", "description": "Category of existing commercial operation" },
+        "city": { "type": "string" },
+        "district": { "type": "string" },
+        "state": { "type": "string" },
+        "pincode": { "type": "string" },
+        "salespersonId": { "type": "string", "description": "UID of assigned sales executive" },
+        "territoryId": { "type": "string", "description": "Target territorial area" },
+        "status": { "type": "string", "enum": ["NEW", "CONTACTED", "SITE_VISIT", "INTERESTED", "APPLICATION_STARTED", "APPLICATION_SUBMITTED", "UNDER_REVIEW", "APPROVED", "AGREEMENT", "PAYMENT_PENDING", "FRANCHISE_ACTIVATED", "STORE_LAUNCHED", "ON_HOLD", "LOST"] },
+        "priority": { "type": "string", "enum": ["HIGH", "NORMAL", "LOW"] },
+        "source": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["leadNumber", "name", "phone", "city", "status"]
+    },
+    "Applicant": {
+      "title": "Applicant",
+      "description": "Primary individual or proprietor applying for franchise dealership",
+      "type": "object",
+      "properties": {
+        "leadId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "mobile": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "email": { "type": "string" },
+        "dateOfBirth": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "district": { "type": "string" },
+        "state": { "type": "string" },
+        "pincode": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["fullName", "mobile", "address", "city", "pincode"]
+    },
+    "Business": {
+      "title": "Business",
+      "description": "Commercial profile, trade history, GST/PAN credentials of applicant",
+      "type": "object",
+      "properties": {
+        "applicantId": { "type": "string" },
+        "businessName": { "type": "string" },
+        "businessType": { "type": "string", "enum": ["ELECTRICAL_STORE", "ELECTRICAL_DEALER", "HARDWARE", "INVERTER_BATTERY", "PUMP_DEALER", "BUILDING_MATERIAL", "APPLIANCE_DEALER", "SOLAR_DEALER", "CONTRACTOR", "INDUSTRIAL_SUPPLIER", "OTHER"] },
+        "yearsInBusiness": { "type": "number" },
+        "annualTurnoverRange": { "type": "string" },
+        "gstAvailable": { "type": "boolean" },
+        "gstNumber": { "type": "string" },
+        "panAvailable": { "type": "boolean" },
+        "panNumber": { "type": "string" },
+        "employeeCount": { "type": "number" },
+        "monthlyCustomerRange": { "type": "string" },
+        "solarExperience": { "type": "boolean" },
+        "existingDealerships": { "type": "string" },
+        "existingProductCategories": { "type": "string" },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["businessName", "businessType"]
+    },
+    "Store": {
+      "title": "Store",
+      "description": "Physical retail shop specifications, dimensions, location and GPS coordinates",
+      "type": "object",
+      "properties": {
+        "applicantId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "district": { "type": "string" },
+        "state": { "type": "string" },
+        "pincode": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "areaSqFt": { "type": "number" },
+        "frontage": { "type": "string" },
+        "storageArea": { "type": "string" },
+        "parkingAvailable": { "type": "boolean" },
+        "floorCount": { "type": "number" },
+        "ownershipType": { "type": "string", "enum": ["OWNED", "RENTED", "LEASED"] },
+        "googleMapsUrl": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["address", "city", "areaSqFt", "ownershipType"]
+    },
+    "StorePhoto": {
+      "title": "StorePhoto",
+      "description": "Geo-tagged photo verification records for store survey and branding",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string" },
+        "applicationId": { "type": "string" },
+        "type": { "type": "string", "enum": ["APPLICANT", "STORE_FRONT", "STORE_INTERIOR", "SIGNBOARD", "PRODUCT_DISPLAY", "STORAGE", "SURROUNDING_AREA", "OTHER"] },
+        "storagePath": { "type": "string" },
+        "downloadUrl": { "type": "string" },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "capturedAt": { "type": "string" },
+        "uploadedBy": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["type", "storagePath", "downloadUrl"]
+    },
+    "Document": {
+      "title": "Document",
+      "description": "KYC, GST, PAN, and franchise agreement documents stored in Firebase Storage",
+      "type": "object",
+      "properties": {
+        "applicationId": { "type": "string" },
+        "type": { "type": "string", "enum": ["PAN", "GST", "ADDRESS_PROOF", "BUSINESS_REGISTRATION", "DEALERSHIP_CERTIFICATE", "BANK_DOCUMENT", "STORE_DOCUMENT", "AGREEMENT", "OTHER"] },
+        "storagePath": { "type": "string" },
+        "downloadUrl": { "type": "string" },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "verificationStatus": { "type": "string", "enum": ["PENDING", "VERIFIED", "REJECTED"] },
+        "verifiedBy": { "type": "string" },
+        "verifiedAt": { "type": "string" },
+        "uploadedBy": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["applicationId", "type", "storagePath", "verificationStatus"]
+    },
+    "Application": {
+      "title": "Application",
+      "description": "Complete franchise proposal, commercial terms snapshot, scoring and approval lifecycle",
+      "type": "object",
+      "properties": {
+        "applicationNumber": { "type": "string", "description": "Format: US-FR-2026-XXXX" },
+        "leadId": { "type": "string" },
+        "applicantId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "storeId": { "type": "string" },
+        "territoryId": { "type": "string" },
+        "salespersonId": { "type": "string" },
+        "franchiseFee": { "type": "number" },
+        "investmentCapacity": { "type": "string" },
+        "financingRequired": { "type": "boolean" },
+        "loanAssistanceRequired": { "type": "boolean" },
+        "serviceProfitShare": { "type": "number" },
+        "productMarginMin": { "type": "number" },
+        "productMarginMax": { "type": "number" },
+        "potentialScore": { "type": "number" },
+        "potentialCategory": { "type": "string", "enum": ["HIGH_POTENTIAL", "MEDIUM_POTENTIAL", "DEVELOPMENT_REQUIRED"] },
+        "status": { "type": "string", "enum": ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "DOCUMENTS_PENDING", "SITE_VERIFICATION", "APPROVED", "REJECTED", "AGREEMENT_PENDING", "PAYMENT_PENDING", "ACTIVATION_PENDING", "ACTIVATED"] },
+        "submittedAt": { "type": "string" },
+        "reviewedAt": { "type": "string" },
+        "approvedAt": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["applicationNumber", "franchiseFee", "status"]
+    },
+    "ApplicationScore": {
+      "title": "ApplicationScore",
+      "description": "Weighted diagnostic potential score breakdown for an application",
+      "type": "object",
+      "properties": {
+        "applicationId": { "type": "string" },
+        "locationPotential": { "type": "number", "description": "Max 20" },
+        "businessExperience": { "type": "number", "description": "Max 15" },
+        "investmentCapacity": { "type": "number", "description": "Max 20" },
+        "customerNetwork": { "type": "number", "description": "Max 15" },
+        "storeInfrastructure": { "type": "number", "description": "Max 10" },
+        "solarExperience": { "type": "number", "description": "Max 10" },
+        "salesCapability": { "type": "number", "description": "Max 10" },
+        "totalScore": { "type": "number", "description": "Max 100" },
+        "category": { "type": "string", "enum": ["HIGH_POTENTIAL", "MEDIUM_POTENTIAL", "DEVELOPMENT_REQUIRED"] },
+        "calculatedAt": { "type": "string" }
+      },
+      "required": ["applicationId", "totalScore", "category"]
+    },
+    "Followup": {
+      "title": "Followup",
+      "description": "Scheduled sales interaction log, store visit, demo or proposal call",
+      "type": "object",
+      "properties": {
+        "leadId": { "type": "string" },
+        "salespersonId": { "type": "string" },
+        "type": { "type": "string", "enum": ["CALL", "WHATSAPP", "STORE_VISIT", "DEMO", "PROPOSAL", "AGREEMENT", "PAYMENT", "ACTIVATION", "OTHER"] },
+        "scheduledAt": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "COMPLETED", "CANCELLED"] },
+        "completedAt": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["leadId", "type", "scheduledAt", "status"]
+    },
+    "LeadStatusHistory": {
+      "title": "LeadStatusHistory",
+      "description": "Auditable log of lead stage progressions in the sales funnel",
+      "type": "object",
+      "properties": {
+        "leadId": { "type": "string" },
+        "fromStatus": { "type": "string" },
+        "toStatus": { "type": "string" },
+        "changedBy": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["leadId", "toStatus", "changedBy", "createdAt"]
+    },
+    "Territory": {
+      "title": "Territory",
+      "description": "Geographical franchise jurisdiction and reservation management",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "state": { "type": "string" },
+        "district": { "type": "string" },
+        "city": { "type": "string" },
+        "pincode": { "type": "string" },
+        "status": { "type": "string", "enum": ["AVAILABLE", "RESERVED", "ALLOCATED", "INACTIVE"] },
+        "exclusive": { "type": "boolean" },
+        "assignedFranchiseId": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["name", "state", "district", "city", "status"]
+    },
+    "Franchise": {
+      "title": "Franchise",
+      "description": "Activated Unite Solar retail franchise dealership profile",
+      "type": "object",
+      "properties": {
+        "franchiseNumber": { "type": "string" },
+        "applicationId": { "type": "string" },
+        "partnerUserId": { "type": "string" },
+        "territoryId": { "type": "string" },
+        "activationDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACTIVE", "SUSPENDED", "CLOSED"] },
+        "franchiseFee": { "type": "number" },
+        "agreementUrl": { "type": "string" },
+        "storeLaunchDate": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["franchiseNumber", "applicationId", "status"]
+    },
+    "FranchiseOnboarding": {
+      "title": "FranchiseOnboarding",
+      "description": "Post-approval onboarding milestone checklists and tasks",
+      "type": "object",
+      "properties": {
+        "franchiseId": { "type": "string" },
+        "task": { "type": "string", "enum": ["KYC", "AGREEMENT", "FRANCHISE_FEE", "STORE_VERIFICATION", "BOARD_BRANDING", "CRM_ACCOUNT", "STOCK_ACCOUNT", "PRODUCT_TRAINING", "TECHNICAL_TRAINING", "MSME_TRAINING", "MARKETING_KIT", "STORE_LAUNCH"] },
+        "status": { "type": "string", "enum": ["PENDING", "IN_PROGRESS", "COMPLETED", "WAIVED"] },
+        "assignedTo": { "type": "string" },
+        "completedAt": { "type": "string" },
+        "notes": { "type": "string" }
+      },
+      "required": ["franchiseId", "task", "status"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Solar panels, inverters, batteries, and hardware components",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string" },
+        "name": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "brandId": { "type": "string" },
+        "description": { "type": "string" },
+        "unit": { "type": "string" },
+        "mrp": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "purchasePrice": { "type": "number" },
+        "dealerPrice": { "type": "number" },
+        "marginMin": { "type": "number" },
+        "marginMax": { "type": "number" },
+        "imageUrl": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["sku", "name", "mrp", "active"]
+    },
+    "PartnerBrand": {
+      "title": "PartnerBrand",
+      "description": "Partner equipment manufacturing brand and commercial margin rules",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "description": { "type": "string" },
+        "categories": { "type": "string" },
+        "active": { "type": "boolean" },
+        "displayOrder": { "type": "number" },
+        "commercialTerms": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["name", "active"]
+    },
+    "Inventory": {
+      "title": "Inventory",
+      "description": "Store and warehouse level stock balance tracking",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "franchiseId": { "type": "string" },
+        "warehouseId": { "type": "string" },
+        "quantity": { "type": "number" },
+        "reservedQuantity": { "type": "number" },
+        "availableQuantity": { "type": "number" },
+        "reorderLevel": { "type": "number" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["productId", "quantity"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "End-user solar buyers, rooftop residential and commercial clients",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "district": { "type": "string" },
+        "state": { "type": "string" },
+        "customerType": { "type": "string", "enum": ["RESIDENTIAL", "COMMERCIAL", "INDUSTRIAL", "INSTITUTIONAL", "GOVERNMENT", "OTHER"] },
+        "franchiseId": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["name", "phone", "customerType"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Installation, AMC, survey, and technical services with franchise profit share",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "franchiseId": { "type": "string" },
+        "projectName": { "type": "string" },
+        "serviceType": { "type": "string", "enum": ["SOLAR_INSTALLATION", "AMC", "MAINTENANCE", "TECHNICAL_SERVICE", "SITE_SURVEY", "SYSTEM_DESIGN", "OTHER"] },
+        "serviceValue": { "type": "number" },
+        "cost": { "type": "number" },
+        "netProfit": { "type": "number" },
+        "franchiseProfitShare": { "type": "number" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["projectName", "serviceType", "serviceValue", "franchiseProfitShare"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Franchise partner and customer support tickets",
+      "type": "object",
+      "properties": {
+        "ticketNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "franchiseId": { "type": "string" },
+        "category": { "type": "string", "enum": ["CUSTOMER_CARE", "TECHNICAL", "INSTALLATION", "PRODUCT", "STOCK", "CRM", "BILLING", "TRAINING", "OTHER"] },
+        "priority": { "type": "string", "enum": ["CRITICAL", "HIGH", "NORMAL", "LOW"] },
+        "subject": { "type": "string" },
+        "description": { "type": "string" },
+        "assignedTo": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"] },
+        "createdAt": { "type": "string" },
+        "resolvedAt": { "type": "string" }
+      },
+      "required": ["ticketNumber", "category", "subject", "status"]
+    },
+    "SystemSetting": {
+      "title": "SystemSetting",
+      "description": "Dynamic commercial and platform configuration parameters",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string" },
+        "value": { "type": "string" },
+        "description": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["key", "value"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable compliance and operational audit trail",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string" },
+        "collection": { "type": "string" },
+        "documentId": { "type": "string" },
+        "oldData": { "type": "object" },
+        "newData": { "type": "object" },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["userId", "action", "collection", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles and RBAC security credentials"
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Sales leads pipeline records"
+    },
+    "/applicants/{applicantId}": {
+      "schema": { "$ref": "#/entities/Applicant" },
+      "description": "Applicant KYC and identity profiles"
+    },
+    "/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "Applicant business and GST/PAN entities"
+    },
+    "/stores/{storeId}": {
+      "schema": { "$ref": "#/entities/Store" },
+      "description": "Physical shop survey records"
+    },
+    "/storePhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/StorePhoto" },
+      "description": "Photo records uploaded to Storage"
+    },
+    "/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/Document" },
+      "description": "Legal, KYC and agreement documents"
+    },
+    "/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/Application" },
+      "description": "Franchise dealership proposals"
+    },
+    "/applicationScores/{scoreId}": {
+      "schema": { "$ref": "#/entities/ApplicationScore" },
+      "description": "Diagnostic potential score evaluations"
+    },
+    "/followups/{followupId}": {
+      "schema": { "$ref": "#/entities/Followup" },
+      "description": "CRM follow-up tasks and schedule"
+    },
+    "/leadStatusHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/LeadStatusHistory" },
+      "description": "Audit of lead funnel transitions"
+    },
+    "/territories/{territoryId}": {
+      "schema": { "$ref": "#/entities/Territory" },
+      "description": "Territory allocations and reservations"
+    },
+    "/franchises/{franchiseId}": {
+      "schema": { "$ref": "#/entities/Franchise" },
+      "description": "Active franchise dealerships"
+    },
+    "/franchiseOnboarding/{taskId}": {
+      "schema": { "$ref": "#/entities/FranchiseOnboarding" },
+      "description": "Onboarding milestone task checklist"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Product catalog items"
+    },
+    "/partnerBrands/{brandId}": {
+      "schema": { "$ref": "#/entities/PartnerBrand" },
+      "description": "Partner brand manufacturers"
+    },
+    "/inventory/{inventoryId}": {
+      "schema": { "$ref": "#/entities/Inventory" },
+      "description": "Stock balance records"
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "End-user customer profiles"
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/Service" },
+      "description": "EPC and maintenance service records"
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Customer care and technical tickets"
+    },
+    "/systemSettings/{settingKey}": {
+      "schema": { "$ref": "#/entities/SystemSetting" },
+      "description": "Global commercial parameters"
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Compliance and audit event log"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "firestore": {
+    "database": "ai-studio-unitesolarfranch-424304a2-bb50-4177-bc5c-16cb69f67145",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  }
+}

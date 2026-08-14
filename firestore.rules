@@ -1,0 +1,324 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------
+    // Security & Helper Functions
+    // -------------------------------------------------------------
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isInitialAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.email == 'uniterealbricks@gmail.com' ||
+        request.auth.token.email == 'superadmin@unitesolar.in' ||
+        request.auth.token.email == 'admin@unitesolar.in'
+      );
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasUserDoc() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        isInitialAdmin() ||
+        (hasUserDoc() && getUserData().role in ['SUPER_ADMIN', 'ADMIN'])
+      );
+    }
+
+    function isStaff() {
+      return isAuthenticated() && (
+        isInitialAdmin() ||
+        (hasUserDoc() && getUserData().role in [
+          'SUPER_ADMIN', 'ADMIN', 'SALES_MANAGER', 'SALES_EXECUTIVE',
+          'FRANCHISE_REVIEWER', 'FINANCE', 'TECHNICAL_TEAM', 'CUSTOMER_CARE', 'STOCK_MANAGER'
+        ])
+      );
+    }
+
+    function isReviewer() {
+      return isAuthenticated() && (
+        isAdmin() ||
+        (hasUserDoc() && getUserData().role in ['FRANCHISE_REVIEWER', 'SALES_MANAGER'])
+      );
+    }
+
+    function isFinance() {
+      return isAuthenticated() && (
+        isAdmin() ||
+        (hasUserDoc() && getUserData().role in ['FINANCE'])
+      );
+    }
+
+    function isPartner() {
+      return isAuthenticated() && (
+        hasUserDoc() && getUserData().role == 'FRANCHISE_PARTNER'
+      );
+    }
+
+    // -------------------------------------------------------------
+    // 1. Users Collection
+    // -------------------------------------------------------------
+    match /users/{userId} {
+      // User can read their own profile; Admins and Staff can view users
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isStaff());
+      // User can create their initial profile or update their own; Admins can manage all
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && (
+        request.auth.uid == userId || isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------
+    // 2. Leads & Funnel Collections
+    // -------------------------------------------------------------
+    match /leads/{leadId} {
+      // Staff can read/create/update leads
+      allow read: if isStaff();
+      allow create: if isAuthenticated() || request.resource.data.phone != null;
+      allow update: if isStaff();
+      allow delete: if isAdmin();
+    }
+    match /leadStatusHistory/{historyId} {
+      allow read: if isStaff();
+      allow create: if isStaff();
+      allow update, delete: if isAdmin();
+    }
+    match /followups/{followupId} {
+      allow read, write: if isStaff();
+    }
+
+    // -------------------------------------------------------------
+    // 3. Applicants, Businesses, Stores, StorePhotos, Documents
+    // -------------------------------------------------------------
+    match /applicants/{applicantId} {
+      allow read: if isStaff() || (isAuthenticated() && request.auth.uid == applicantId);
+      allow create: if isAuthenticated() || isStaff();
+      allow update: if isStaff() || (isAuthenticated() && request.auth.uid == applicantId);
+      allow delete: if isAdmin();
+    }
+    match /businesses/{businessId} {
+      allow read: if isStaff() || isAuthenticated();
+      allow create, update: if isAuthenticated() || isStaff();
+      allow delete: if isAdmin();
+    }
+    match /stores/{storeId} {
+      allow read: if isStaff() || isAuthenticated();
+      allow create, update: if isAuthenticated() || isStaff();
+      allow delete: if isAdmin();
+    }
+    match /storePhotos/{photoId} {
+      // Store survey photos: Accessible to staff or applicant
+      allow read: if isStaff() || isAuthenticated();
+      allow create: if isStaff() || isAuthenticated();
+      allow update: if isStaff();
+      allow delete: if isAdmin();
+    }
+    match /documents/{docId} {
+      // Private KYC & legal documents: strictly forbidden for public access
+      allow read: if isStaff() || (isAuthenticated() && resource.data.uploadedBy == request.auth.uid);
+      allow create: if isAuthenticated() || isStaff();
+      allow update: if isReviewer() || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------
+    // 4. Applications & Diagnostic Scores
+    // -------------------------------------------------------------
+    match /applications/{appId} {
+      allow read: if isStaff() || (isAuthenticated() && (resource.data.applicantId == request.auth.uid || resource.data.salespersonId == request.auth.uid));
+      allow create: if isAuthenticated() || isStaff();
+      allow update: if isStaff() || (isAuthenticated() && resource.data.status in ['DRAFT', 'SUBMITTED']);
+      allow delete: if isAdmin();
+    }
+    match /applicationScores/{scoreId} {
+      allow read: if isStaff();
+      allow create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------
+    // 5. Territories & Franchises
+    // -------------------------------------------------------------
+    match /territories/{territoryId} {
+      // Public / staff can read territory availability
+      allow read: if true;
+      allow create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+    match /franchises/{franchiseId} {
+      allow read: if isStaff() || (isAuthenticated() && resource.data.partnerUserId == request.auth.uid);
+      allow create, update: if isAdmin() || isStaff();
+      allow delete: if isAdmin();
+    }
+    match /franchiseOnboarding/{taskId} {
+      allow read: if isStaff() || isAuthenticated();
+      allow create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------
+    // 6. Products, Categories, Partner Brands & Catalog
+    // -------------------------------------------------------------
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if isStaff() || isAdmin();
+    }
+    match /productCategories/{catId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /partnerBrands/{brandId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------
+    // 7. Inventory & Stock Transactions
+    // -------------------------------------------------------------
+    match /inventory/{invId} {
+      allow read: if isStaff() || isPartner();
+      allow write: if isStaff();
+    }
+    match /stockTransactions/{txId} {
+      allow read: if isStaff() || isPartner();
+      allow create: if isStaff();
+      allow update, delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------
+    // 8. Customers, Quotations & Sales Orders
+    // -------------------------------------------------------------
+    match /customers/{custId} {
+      allow read: if isStaff() || isPartner();
+      allow create, update: if isStaff() || isPartner();
+      allow delete: if isAdmin();
+    }
+    match /quotations/{qId} {
+      allow read: if isStaff() || isPartner();
+      allow create, update: if isStaff() || isPartner();
+      allow delete: if isAdmin();
+    }
+    match /quotationItems/{itemId} {
+      allow read, write: if isStaff() || isPartner();
+    }
+    match /salesOrders/{orderId} {
+      allow read: if isStaff() || isPartner();
+      allow create, update: if isStaff() || isPartner();
+      allow delete: if isAdmin();
+    }
+    match /salesOrderItems/{itemId} {
+      allow read, write: if isStaff() || isPartner();
+    }
+
+    // -------------------------------------------------------------
+    // 9. Services, Technical Surveys & Support Tickets
+    // -------------------------------------------------------------
+    match /services/{serviceId} {
+      allow read: if isStaff() || isPartner();
+      allow create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+    match /supportTickets/{ticketId} {
+      allow read: if isStaff() || (isAuthenticated() && resource.data.createdBy == request.auth.uid);
+      allow create: if isAuthenticated() || isStaff();
+      allow update: if isStaff();
+      allow delete: if isAdmin();
+    }
+    match /solarProjects/{projectId} {
+      allow read: if isStaff() || isPartner();
+      allow write: if isStaff();
+    }
+    match /siteSurveys/{surveyId} {
+      allow read, write: if isStaff();
+    }
+    match /solarDesigns/{designId} {
+      allow read, write: if isStaff();
+    }
+
+    // -------------------------------------------------------------
+    // 10. Training & Financing Programs
+    // -------------------------------------------------------------
+    match /trainingPrograms/{progId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /trainingEnrollments/{enrId} {
+      allow read: if isStaff() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow write: if isStaff();
+    }
+    match /financingPrograms/{progId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /financingApplications/{appId} {
+      allow read: if isStaff() || (isAuthenticated() && resource.data.applicantId == request.auth.uid);
+      allow create: if isAuthenticated() || isStaff();
+      allow update: if isFinance() || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------
+    // 11. Payments, Transactions & ERP Sync
+    // -------------------------------------------------------------
+    match /payments/{paymentId} {
+      allow read: if isFinance() || isStaff() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create: if isAuthenticated() || isStaff();
+      allow update: if isFinance() || isAdmin();
+      allow delete: if isAdmin();
+    }
+    match /paymentTransactions/{txId} {
+      allow read: if isFinance() || isStaff();
+      allow write: if isFinance() || isAdmin();
+    }
+    match /paymentWebhooks/{hookId} {
+      allow read: if isAdmin();
+      allow create: if true; // Webhook receiver ingestion
+      allow update, delete: if isAdmin();
+    }
+    match /gstInvoices/{invId} {
+      allow read: if isFinance() || isStaff() || isPartner();
+      allow write: if isFinance() || isAdmin();
+    }
+    match /erpSyncJobs/{jobId} {
+      allow read: if isStaff();
+      allow write: if isFinance() || isAdmin();
+    }
+    match /whatsappLogs/{logId} {
+      allow read: if isStaff();
+      allow create: if isStaff();
+      allow update, delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------
+    // 12. Notifications, System Settings & Audit Logs
+    // -------------------------------------------------------------
+    match /notifications/{notifId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isStaff());
+      allow create: if isStaff();
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+    match /systemSettings/{settingId} {
+      allow read: if isAuthenticated() || isStaff();
+      allow write: if isAdmin();
+    }
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated() || isStaff();
+      allow update, delete: if false; // Immutable audit trail
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

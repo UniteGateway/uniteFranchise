@@ -1,0 +1,57 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
+    }
+
+    function isPdfOrImage() {
+      return request.resource.contentType.matches('application/pdf') ||
+             request.resource.contentType.matches('image/.*');
+    }
+
+    function isUnderMaxSize(maxMegabytes) {
+      return request.resource.size < maxMegabytes * 1024 * 1024;
+    }
+
+    // 1. Public catalog & marketing brand assets
+    match /public/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isImage() && isUnderMaxSize(10);
+    }
+
+    // 2. Applicant Profile Photos (Strict Auth)
+    match /franchise/applicants/{applicantId}/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && isImage() && isUnderMaxSize(10);
+    }
+
+    // 3. Store Survey & GPS Photos
+    match /franchise/stores/{applicationId}/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && isImage() && isUnderMaxSize(15);
+    }
+
+    // 4. Verification KYC Documents (PAN, GST, Registration, Bank Proof) - Strictly Restricted
+    match /franchise/documents/{applicationId}/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && isPdfOrImage() && isUnderMaxSize(20);
+    }
+
+    // 5. Franchise Legal Agreements & Signatures
+    match /franchise/agreements/{franchiseId}/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && request.resource.contentType.matches('application/pdf') && isUnderMaxSize(25);
+    }
+
+    // Deny all other unauthenticated / unmatched writes
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
