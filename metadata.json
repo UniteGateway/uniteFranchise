@@ -1,6 +1,6 @@
 {
   "name": "Unite Solar Franchise Sales & Application App",
-  "description": "Unite Solar National Franchise Platform & Unite Energy Marketplace: Renewable Project Exchange, C&I Energy Buyers, Matching Engine, EPC & Equipment Supply Chain, BESS & EV Charging, Digital Deal Rooms, Group Captive Rule 4 Compliance, and Franchise Originator Desk.",
+  "description": "Unite Solar National Franchise Platform, Unite Energy Renewable Exchange & Unite Global Network: 9 Sovereign Country Hubs, Multi-Currency FX Engine, Cross-Border PPAs, Corporate Offtake Matching, Tier-1 Global Supply Chain, Green Hydrogen Hubs, I-REC Carbon Desk, and AI Strategic Command Advisor.",
   "requestFramePermissions": ["camera", "geolocation"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

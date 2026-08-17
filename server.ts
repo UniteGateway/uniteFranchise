@@ -30,6 +30,7 @@ import otpRouter from "./src/routes/otp.js";
 import phase4Router from "./src/routes/phase4.js";
 import phase5Router from "./src/routes/phase5.js";
 import phase6Router from "./src/routes/phase6.js";
+import phase7Router from "./src/routes/phase7.js";
 
 import { db } from "./src/services/store.js";
 
@@ -118,6 +119,8 @@ async function startServer() {
   app.use("/api/v1", phase4Router);
   app.use("/api/v1", phase5Router);
   app.use("/api/v1", phase6Router);
+  app.use("/api/v1", phase7Router);
+  app.use("/api", phase7Router);
 
   // Error Handler
   app.use(errorHandler);

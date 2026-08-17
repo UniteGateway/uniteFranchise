@@ -74,6 +74,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: "ai_engine", label: "AI Engine", icon: Brain, badge: "AI" },
     { id: "national_network", label: "National Scale", icon: Globe, badge: "P5" },
     { id: "unite_energy", label: "Unite Energy", icon: Zap, badge: "P6" },
+    { id: "unite_global", label: "Global Network", icon: Globe, badge: "P7" },
     { id: "admin", label: "Admin HQ", icon: Settings },
   ];
 

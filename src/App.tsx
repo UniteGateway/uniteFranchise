@@ -22,6 +22,7 @@ import { EcosystemMarketplaceView } from "./components/EcosystemMarketplaceView"
 import { AIEngineControlTower } from "./components/AIEngineControlTower";
 import { NationalFranchiseNetworkView } from "./components/NationalFranchiseNetworkView";
 import { UniteEnergyMarketplaceView } from "./components/UniteEnergyMarketplaceView";
+import { UniteGlobalNetworkView } from "./components/UniteGlobalNetworkView";
 import { initialSampleApplications, defaultDynamicConfig, initialFollowUps, defaultFranchiseTerritories } from "./data/defaultData";
 import { FranchiseTerritory } from "./types";
 
@@ -294,6 +295,13 @@ export function App() {
           />
         )}
 
+        {/* VIEW 5J: PHASE 7 UNITE GLOBAL RENEWABLE NETWORK & CROSS-BORDER ECOSYSTEM */}
+        {viewMode === "unite_global" && (
+          <UniteGlobalNetworkView
+            onNavigateView={setViewMode}
+          />
+        )}
+
         {/* VIEW 6: CORPORATE ADMIN PANEL */}
         {viewMode === "admin" && (
           <AdminPanel
@@ -334,6 +342,8 @@ export function App() {
             <button onClick={() => setViewMode("crm")} className="hover:text-emerald-400">Sales CRM</button>
             <button onClick={() => setViewMode("pilot")} className="hover:text-emerald-400 text-orange-400">Pilot Tower (Phase 2)</button>
             <button onClick={() => setViewMode("national_network")} className="hover:text-amber-400 text-amber-400 font-extrabold">National Scale (Phase 5)</button>
+            <button onClick={() => setViewMode("unite_energy")} className="hover:text-emerald-400 text-emerald-400 font-extrabold">Unite Energy (Phase 6)</button>
+            <button onClick={() => setViewMode("unite_global")} className="hover:text-cyan-400 text-cyan-400 font-extrabold">Global Network (Phase 7)</button>
             <button onClick={() => setViewMode("admin")} className="hover:text-emerald-400">Admin HQ</button>
           </div>
 
