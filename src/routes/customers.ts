@@ -1,106 +1,206 @@
 import { Router, Response } from "express";
-import { db } from "../services/store.js";
-import { generateQuotationNumber, generateOrderNumber } from "../utils/idGenerator.js";
-import { authenticateJWT, AuthenticatedRequest } from "../middleware/auth.js";
+import {
+  generateQuotationNumber,
+  generateOrderNumber
+} from "../utils/idGenerator.js";
+import { listRows, insertRow, insertRowWithUniqueRetry, validationError } from "../lib/query.js";
+import { authenticateJWT, requireRoles, AuthenticatedRequest } from "../middleware/auth.js";
+import { STAFF_ROLES } from "../lib/roles.js";
 
 const router = Router();
 
-// GET /api/customers
-router.get("/", authenticateJWT, (req: AuthenticatedRequest, res: Response) => {
-  const { franchiseId, customerType, search } = req.query;
-
-  let list = [...db.customers];
-
-  if (franchiseId) {
-    list = list.filter((c) => c.franchiseId === franchiseId);
+function parseAmount(value: unknown, label: string): number {
+  const amount = Number.parseFloat(String(value));
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw validationError(`${label} must be a positive number`);
   }
+  return amount;
+}
 
-  if (customerType) {
-    list = list.filter((c) => c.customerType === customerType);
+// GET /api/customers — HQ CRM. Partners use /api/partner/customers.
+router.get("/", authenticateJWT, requireRoles(...STAFF_ROLES), async (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const { franchiseId, customerType, search, page, limit } = req.query;
+
+    const result = await listRows("customers", {
+      filters: { franchise_id: franchiseId, customer_type: customerType },
+      searchColumns: ["name", "phone", "city"],
+      searchTerm: search,
+      orderBy: "created_at",
+      page,
+      limit
+    });
+
+    res.json({
+      success: true,
+      count: result.data.length,
+      data: result.data,
+      meta: result.meta
+    });
+  } catch (err) {
+    next(err);
   }
-
-  if (search) {
-    const q = String(search).toLowerCase();
-    list = list.filter((c) => c.name.toLowerCase().includes(q) || c.phone.includes(q) || c.city.toLowerCase().includes(q));
-  }
-
-  res.json({ success: true, count: list.length, data: list });
 });
 
 // POST /api/customers
-router.post("/", authenticateJWT, (req: AuthenticatedRequest, res: Response) => {
-  const { franchiseId, name, phone, email, address, city, state, customerType } = req.body;
+router.post("/", authenticateJWT, requireRoles(...STAFF_ROLES), async (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const body = req.body ?? {};
+    const { name, phone, address, city } = body;
 
-  if (!name || !phone || !address || !city) {
-    return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Name, phone, address and city required" } });
+    if (!name || !phone || !address || !city) {
+      throw validationError("Name, phone, address and city are required");
+    }
+
+    const customer = await insertRow("customers", {
+      franchise_id: body.franchiseId || null,
+      name,
+      phone,
+      email: body.email || null,
+      address,
+      city,
+      state: body.state || null,
+      customer_type: body.customerType || "RESIDENTIAL"
+    });
+
+    res.status(201).json({
+      success: true,
+      data: customer,
+      message: "Customer created in CRM"
+    });
+  } catch (err) {
+    next(err);
   }
-
-  const customer = {
-    id: `cust-${Date.now()}`,
-    franchiseId: franchiseId || null,
-    name,
-    phone,
-    email: email || null,
-    address,
-    city,
-    state: state || "Rajasthan",
-    customerType: customerType || "RESIDENTIAL",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  };
-
-  db.customers.push(customer);
-  res.status(201).json({ success: true, data: customer, message: "Customer created in CRM" });
 });
 
-// POST /api/quotations
-router.post("/quotations", authenticateJWT, (req: AuthenticatedRequest, res: Response) => {
-  const { customerId, franchiseId, totalAmount, items } = req.body;
+// POST /api/customers/quotations
+router.post(
+  "/quotations",
+  authenticateJWT,
+  requireRoles(...STAFF_ROLES),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const { customerId, franchiseId, totalAmount, items } = req.body ?? {};
+      if (!customerId || totalAmount === undefined) {
+        throw validationError("Customer ID and total amount are required");
+      }
 
-  if (!customerId || !totalAmount) {
-    return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Customer ID and total amount required" } });
+      const quotation = await insertRowWithUniqueRetry("quotations", () => ({
+        quotation_number: generateQuotationNumber(),
+        customer_id: customerId,
+        franchise_id: franchiseId || null,
+        total_amount: parseAmount(totalAmount, "Total amount"),
+        items: Array.isArray(items) ? items : [],
+        status: "GENERATED"
+      }));
+
+      res.status(201).json({
+        success: true,
+        data: quotation,
+        message: `Quotation ${(quotation as any).quotationNumber} generated`
+      });
+    } catch (err) {
+      next(err);
+    }
   }
+);
 
-  const quoteNumber = generateQuotationNumber();
-  const quotation = {
-    id: `qt-${Date.now()}`,
-    quotationNumber: quoteNumber,
-    customerId,
-    franchiseId: franchiseId || null,
-    totalAmount: parseFloat(totalAmount),
-    items: items || [],
-    status: "GENERATED",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  };
+// GET /api/customers/quotations
+router.get(
+  "/quotations",
+  authenticateJWT,
+  requireRoles(...STAFF_ROLES),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const { franchiseId, customerId, status, page, limit } = req.query;
 
-  db.quotations.push(quotation);
-  res.status(201).json({ success: true, data: quotation, message: `Quotation ${quoteNumber} generated` });
-});
+      const result = await listRows("quotations", {
+        filters: {
+          franchise_id: franchiseId,
+          customer_id: customerId,
+          status
+        },
+        orderBy: "created_at",
+        page,
+        limit,
+        select: "*, customer:customers(id, name, phone, city)"
+      });
 
-// POST /api/orders
-router.post("/orders", authenticateJWT, (req: AuthenticatedRequest, res: Response) => {
-  const { customerId, franchiseId, totalAmount, items } = req.body;
-
-  if (!customerId || !totalAmount) {
-    return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Customer ID and total amount required" } });
+      res.json({
+        success: true,
+        count: result.data.length,
+        data: result.data,
+        meta: result.meta
+      });
+    } catch (err) {
+      next(err);
+    }
   }
+);
 
-  const orderNumber = generateOrderNumber();
-  const order = {
-    id: `ord-${Date.now()}`,
-    orderNumber,
-    customerId,
-    franchiseId: franchiseId || null,
-    totalAmount: parseFloat(totalAmount),
-    items: items || [],
-    status: "CONFIRMED",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  };
+// POST /api/customers/orders
+router.post(
+  "/orders",
+  authenticateJWT,
+  requireRoles(...STAFF_ROLES),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const { customerId, franchiseId, totalAmount, items } = req.body ?? {};
+      if (!customerId || totalAmount === undefined) {
+        throw validationError("Customer ID and total amount are required");
+      }
 
-  db.salesOrders.push(order);
-  res.status(201).json({ success: true, data: order, message: `Sales Order ${orderNumber} created` });
-});
+      const order = await insertRowWithUniqueRetry("sales_orders", () => ({
+        order_number: generateOrderNumber(),
+        customer_id: customerId,
+        franchise_id: franchiseId || null,
+        total_amount: parseAmount(totalAmount, "Total amount"),
+        items: Array.isArray(items) ? items : [],
+        status: "CONFIRMED"
+      }));
+
+      res.status(201).json({
+        success: true,
+        data: order,
+        message: `Sales Order ${(order as any).orderNumber} created`
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// GET /api/customers/orders
+router.get(
+  "/orders",
+  authenticateJWT,
+  requireRoles(...STAFF_ROLES),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const { franchiseId, customerId, status, page, limit } = req.query;
+
+      const result = await listRows("sales_orders", {
+        filters: {
+          franchise_id: franchiseId,
+          customer_id: customerId,
+          status
+        },
+        orderBy: "created_at",
+        page,
+        limit,
+        select: "*, customer:customers(id, name, phone, city)"
+      });
+
+      res.json({
+        success: true,
+        count: result.data.length,
+        data: result.data,
+        meta: result.meta
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 export default router;

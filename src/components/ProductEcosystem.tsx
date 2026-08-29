@@ -21,7 +21,7 @@ import {
   ShieldCheck,
   PackageCheck,
   Check,
-  ArrowRight
+  ArrowRight,
 } from "lucide-react";
 
 interface ProductEcosystemProps {
@@ -35,7 +35,7 @@ export const ProductEcosystem: React.FC<ProductEcosystemProps> = ({
   onSelectView,
   productCategories = [],
   partnerBrands = [],
-  products = []
+  products = [],
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -43,7 +43,7 @@ export const ProductEcosystem: React.FC<ProductEcosystemProps> = ({
   const categoryIcons: Record<string, any> = {
     "Solar Modules": Sun,
     "Solar Inverters": Zap,
-    "Batteries": BatteryCharging,
+    Batteries: BatteryCharging,
     "Solar Structures": Layers,
     "Solar Street Lights": Lightbulb,
     "Solar Water Pumps": Droplet,
@@ -52,11 +52,12 @@ export const ProductEcosystem: React.FC<ProductEcosystemProps> = ({
     "Electrical Products": Plug,
     "Energy Solutions": Gauge,
     "Selected Partner Products": ShoppingBag,
-    "Appliances / Other Partner Products": Grid
+    "Appliances / Other Partner Products": Grid,
   };
 
   const filteredProducts = products.filter((p) => {
-    const matchesCategory = selectedCategory === "All" || p.category === selectedCategory;
+    const matchesCategory =
+      selectedCategory === "All" || p.category === selectedCategory;
     const matchesSearch =
       p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.brand.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -68,34 +69,42 @@ export const ProductEcosystem: React.FC<ProductEcosystemProps> = ({
   return (
     <div className="bg-slate-50 min-h-screen py-10 px-4">
       <div className="container mx-auto max-w-6xl space-y-12">
-        
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto space-y-3">
           <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider">
             Ecosystem Range
           </span>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-semibold text-slate-900 tracking-tight">
             One Franchise. Multiple Product Opportunities.
           </h1>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-            Unite Solar franchise partners get direct access to the entire range of solar, energy storage, electrical, and partner product categories handled through our national supply network.
+            Unite Solar franchise partners get direct access to the entire range
+            of solar, energy storage, electrical, and partner product categories
+            handled through our national supply network.
           </p>
         </div>
 
         {/* IMPORTANT MANDATORY COMMERCIAL DISCLAIMER BANNER */}
-        <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-xs font-medium flex items-start gap-3 shadow-xs">
+        <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 text-xs font-medium flex items-start gap-3 shadow-xs">
           <Info className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
           <div>
-            <strong className="font-bold">Commercial Note:</strong> Partner brands and product availability are subject to Unite Solar’s current commercial arrangements and territory-wise availability.
+            <strong className="font-bold">Commercial Note:</strong> Partner
+            brands and product availability are subject to Unite Solar’s current
+            commercial arrangements and territory-wise availability.
           </div>
         </div>
 
         {/* DYNAMIC PARTNER BRANDS SECTION */}
-        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-md space-y-6">
+        <div className="bg-white p-6 sm:p-8 rounded-xl border border-slate-200 shadow-md space-y-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Partner Brands & Strategic Alliances</h2>
-              <p className="text-xs text-slate-500">Includes leading solar & electrical brands integrated into the Unite Solar ecosystem</p>
+              <h2 className="text-xl font-bold text-slate-900">
+                Partner Brands & Strategic Alliances
+              </h2>
+              <p className="text-xs text-[var(--ink-3)]">
+                Includes leading solar & electrical brands integrated into the
+                Unite Solar ecosystem
+              </p>
             </div>
             <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
               Dynamic Brand Catalog
@@ -105,24 +114,42 @@ export const ProductEcosystem: React.FC<ProductEcosystemProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             {(partnerBrands || []).map((brand, idx) => {
               const name = typeof brand === "string" ? brand : brand.name;
-              const logo = typeof brand === "object" && brand.logo ? brand.logo : "https://images.unsplash.com/photo-1509391365360-2e959784a276?w=200&auto=format&fit=crop&q=80";
-              const category = typeof brand === "object" && brand.category ? brand.category : "Solar & Energy Solutions";
-              const key = typeof brand === "object" && brand.id ? brand.id : `brand-${idx}`;
+              // Empty rather than a stock photo: the render below falls back to a monogram, and
+              // the shared Unsplash image made every brand tile look the same.
+              const logo =
+                typeof brand === "object" && brand.logo ? brand.logo : "";
+              const category =
+                typeof brand === "object" && brand.category
+                  ? brand.category
+                  : "Solar & Energy Solutions";
+              const key =
+                typeof brand === "object" && brand.id
+                  ? brand.id
+                  : `brand-${idx}`;
 
               return (
                 <div
                   key={key}
-                  className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center space-y-2 hover:border-emerald-500 transition group"
+                  className="p-4 bg-slate-50 rounded-lg border border-slate-200 text-center space-y-2 hover:border-emerald-500 transition group"
                 >
                   <div className="h-16 w-full flex items-center justify-center overflow-hidden bg-white rounded-xl p-2 border border-slate-100">
-                    <img
-                      src={logo}
-                      alt={name}
-                      className="max-h-12 w-auto object-contain group-hover:scale-105 transition"
-                    />
+                    {logo ? (
+                      <img
+                        src={logo}
+                        alt={name}
+                        className="max-h-12 w-auto object-contain group-hover:scale-105 transition"
+                      />
+                    ) : (
+                      // Most brand rows carry no logo yet; a monogram beats a broken-image icon.
+                      <span className="text-lg font-bold tracking-tight text-[var(--navy)]">
+                        {name.slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
                   </div>
                   <h3 className="font-bold text-slate-900 text-xs">{name}</h3>
-                  <span className="text-[10px] text-slate-500 font-medium block truncate">{category}</span>
+                  <span className="text-[10px] text-[var(--ink-3)] font-medium block truncate">
+                    {category}
+                  </span>
                 </div>
               );
             })}
@@ -131,19 +158,24 @@ export const ProductEcosystem: React.FC<ProductEcosystemProps> = ({
 
         {/* LIVE PRODUCTS CATALOGUE SHOWCASE SECTION */}
         {products.length > 0 && (
-          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-md space-y-6">
+          <div className="bg-white p-6 sm:p-8 rounded-xl border border-slate-200 shadow-md space-y-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div>
                 <span className="text-[10px] uppercase font-bold text-emerald-600 tracking-wider">
                   Admin Managed Catalog
                 </span>
-                <h2 className="text-2xl font-black text-slate-900">Authorized Product Catalogue</h2>
-                <p className="text-xs text-slate-500">Live inventory available for order by authorized franchise partners</p>
+                <h2 className="text-2xl font-semibold text-slate-900">
+                  Authorized Product Catalogue
+                </h2>
+                <p className="text-xs text-[var(--ink-3)]">
+                  Live inventory available for order by authorized franchise
+                  partners
+                </p>
               </div>
 
               {/* Search Bar */}
               <div className="relative w-full md:w-72">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <Search className="w-4 h-4 text-[var(--ink-3)] absolute left-3 top-3" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -190,53 +222,75 @@ export const ProductEcosystem: React.FC<ProductEcosystemProps> = ({
               {filteredProducts.map((p) => (
                 <div
                   key={p.id}
-                  className="bg-slate-50 rounded-2xl border border-slate-200 overflow-hidden hover:border-emerald-500 hover:shadow-lg transition flex flex-col justify-between group"
+                  className="bg-slate-50 rounded-lg border border-slate-200 overflow-hidden hover:border-emerald-500 hover:shadow-sm transition flex flex-col justify-between group"
                 >
                   <div className="p-4 space-y-3">
                     <div className="relative h-44 bg-white rounded-xl overflow-hidden border border-slate-100 flex items-center justify-center p-2">
-                      <img
-                        src={p.imageUrl}
-                        alt={p.name}
-                        className="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-300"
-                      />
+                      {p.imageUrl ? (
+                        <img
+                          src={p.imageUrl}
+                          alt={p.name}
+                          className="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-300"
+                        />
+                      ) : (
+                        <PackageCheck
+                          className="h-10 w-10 text-slate-300"
+                          strokeWidth={1.5}
+                        />
+                      )}
                       <span className="absolute top-2 left-2 bg-slate-900/80 backdrop-blur-md text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md">
                         {p.brand}
                       </span>
                       {p.featured && (
-                        <span className="absolute top-2 right-2 bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-md flex items-center gap-1">
+                        <span className="absolute top-2 right-2 bg-[var(--warn-weak)] text-[var(--warn)] text-[10px] font-semibold px-2 py-0.5 rounded-md flex items-center gap-1">
                           <Sparkles className="w-2.5 h-2.5" /> Featured
                         </span>
                       )}
                     </div>
 
                     <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono">
+                      <div className="flex items-center justify-between text-[10px] text-[var(--ink-3)] font-mono">
                         <span>SKU: {p.sku}</span>
                         <span className="text-emerald-700 font-bold bg-emerald-100 px-1.5 py-0.5 rounded">
                           {p.marginPercent}% Dealer Margin
                         </span>
                       </div>
-                      <h3 className="font-bold text-slate-900 text-sm leading-snug line-clamp-2">{p.name}</h3>
-                      <p className="text-[11px] text-slate-500 line-clamp-2">{p.description}</p>
+                      <h3 className="font-bold text-slate-900 text-sm leading-snug line-clamp-2">
+                        {p.name}
+                      </h3>
+                      <p className="text-[11px] text-[var(--ink-3)] line-clamp-2">
+                        {p.description}
+                      </p>
                     </div>
 
                     {/* Specs & Warranty */}
                     <div className="p-2.5 bg-white rounded-xl border border-slate-200 text-[11px] text-slate-600 space-y-1">
-                      <div className="flex items-center justify-between text-[10px] text-slate-500">
+                      <div className="flex items-center justify-between text-[10px] text-[var(--ink-3)]">
                         <span>Specifications:</span>
-                        <span className="font-bold text-slate-800">{p.warrantyYears} Years Warranty</span>
+                        <span className="font-bold text-slate-800">
+                          {p.warrantyYears} Years Warranty
+                        </span>
                       </div>
-                      <p className="font-medium text-slate-800 text-[10px] line-clamp-2">{p.specifications}</p>
+                      <p className="font-medium text-slate-800 text-[10px] line-clamp-2">
+                        {p.specifications}
+                      </p>
                     </div>
                   </div>
 
                   {/* Price & Action */}
                   <div className="p-4 bg-white border-t border-slate-200 flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] text-slate-400 block line-through">MRP: ₹{(p.mrp ?? 0).toLocaleString("en-IN")}</span>
-                      <div className="text-sm font-black text-emerald-800">
-                        ₹{(p.dealerPrice ?? p.sellingPrice ?? 0).toLocaleString("en-IN")}
-                        <span className="text-[9px] font-normal text-slate-500 ml-1">(Franchise Rate)</span>
+                      <span className="text-[10px] text-[var(--ink-3)] block line-through">
+                        MRP: ₹{(p.mrp ?? 0).toLocaleString("en-IN")}
+                      </span>
+                      <div className="text-sm font-semibold text-emerald-800">
+                        ₹
+                        {(p.dealerPrice ?? p.sellingPrice ?? 0).toLocaleString(
+                          "en-IN",
+                        )}
+                        <span className="text-[9px] font-normal text-[var(--ink-3)] ml-1">
+                          (Franchise Rate)
+                        </span>
                       </div>
                     </div>
 
@@ -254,9 +308,11 @@ export const ProductEcosystem: React.FC<ProductEcosystemProps> = ({
             </div>
 
             {filteredProducts.length === 0 && (
-              <div className="text-center py-12 text-slate-400 space-y-2">
+              <div className="text-center py-12 text-[var(--ink-3)] space-y-2">
                 <Search className="w-8 h-8 mx-auto text-slate-300" />
-                <p className="text-xs font-bold">No catalog products match your filter.</p>
+                <p className="text-xs font-bold">
+                  No catalog products match your filter.
+                </p>
               </div>
             )}
           </div>
@@ -265,8 +321,12 @@ export const ProductEcosystem: React.FC<ProductEcosystemProps> = ({
         {/* 12 PRODUCT CATEGORIES GRID */}
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-black text-slate-900">All Product Categories</h2>
-            <span className="text-xs font-bold text-slate-500">{productCategories.length} Categories Available</span>
+            <h2 className="text-2xl font-semibold text-slate-900">
+              All Product Categories
+            </h2>
+            <span className="text-xs font-bold text-[var(--ink-3)]">
+              {productCategories.length} Categories Available
+            </span>
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -275,11 +335,11 @@ export const ProductEcosystem: React.FC<ProductEcosystemProps> = ({
               return (
                 <div
                   key={idx}
-                  className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md hover:border-emerald-500 transition space-y-4 flex flex-col justify-between"
+                  className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm hover:shadow-md hover:border-emerald-500 transition space-y-4 flex flex-col justify-between"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
+                      <div className="w-12 h-12 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
                         <IconComp className="w-6 h-6" />
                       </div>
                       <span className="text-[10px] font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">
@@ -316,22 +376,28 @@ export const ProductEcosystem: React.FC<ProductEcosystemProps> = ({
         </div>
 
         {/* CTA */}
-        <div className="bg-emerald-950 text-white p-8 rounded-3xl text-center space-y-4 shadow-xl">
-          <h2 className="text-2xl font-black">Offer All 12 Product Categories in Your Local Shop</h2>
+        <div className="bg-emerald-950 text-white p-8 rounded-xl text-center space-y-4 shadow-sm">
+          <h2 className="text-2xl font-semibold">
+            Offer{" "}
+            {productCategories.length > 0
+              ? `all ${productCategories.length}`
+              : "the full range of"}{" "}
+            product categories in your local shop
+          </h2>
           <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">
-            Become an authorized partner to sell top solar brands with zero inventory holding pressure.
+            Become an authorized partner to sell top solar brands with zero
+            inventory holding pressure.
           </p>
           <div>
             <button
               onClick={() => onSelectView?.("apply")}
-              className="bg-[#FF5D00] hover:bg-orange-600 text-white px-8 py-4 rounded-2xl font-bold text-sm uppercase tracking-wider shadow-lg transition inline-flex items-center gap-2"
+              className="bg-[var(--cta)] hover:bg-orange-600 text-white px-8 py-4 rounded-lg font-bold text-sm uppercase tracking-wider shadow-sm transition inline-flex items-center gap-2"
             >
               <Sparkles className="w-5 h-5" />
               <span>START FRANCHISE APPLICATION NOW</span>
             </button>
           </div>
         </div>
-
       </div>
     </div>
   );

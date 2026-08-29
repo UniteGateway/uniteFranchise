@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Claude Code state, including scratch worktrees
+.claude/

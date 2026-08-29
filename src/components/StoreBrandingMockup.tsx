@@ -43,7 +43,7 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
           <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider">
             Brand Identity Support
           </span>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-semibold text-slate-900 tracking-tight">
             We Build Your Store Brand With You
           </h1>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
@@ -52,7 +52,7 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
         </div>
 
         {/* INTERACTIVE SHOP MOCKUP GENERATOR */}
-        <div className="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xl space-y-8">
+        <div className="bg-white rounded-xl p-6 sm:p-10 border border-slate-200 shadow-sm space-y-8">
           
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 border-b border-slate-100 pb-6">
             <div>
@@ -60,13 +60,13 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
                 <Eye className="w-5 h-5 text-emerald-600" />
                 <span>Interactive Franchise Store Preview</span>
               </h2>
-              <p className="text-xs text-slate-500">Type your existing business name to preview your new store front.</p>
+              <p className="text-xs text-[var(--ink-3)]">Type your existing business name to preview your new store front.</p>
             </div>
 
             {/* Customizer Controls */}
             <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
               <div>
-                <label className="text-[10px] font-bold text-slate-400 block uppercase">Shop Name:</label>
+                <label className="text-[10px] font-bold text-[var(--ink-3)] block uppercase">Shop Name:</label>
                 <input
                   type="text"
                   value={storeName}
@@ -77,7 +77,7 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-slate-400 block uppercase">City / Location:</label>
+                <label className="text-[10px] font-bold text-[var(--ink-3)] block uppercase">City / Location:</label>
                 <input
                   type="text"
                   value={townName}
@@ -88,7 +88,7 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-slate-400 block uppercase">Board Style:</label>
+                <label className="text-[10px] font-bold text-[var(--ink-3)] block uppercase">Board Style:</label>
                 <div className="flex gap-1">
                   <button
                     onClick={() => setSignColor("emerald")}
@@ -98,7 +98,7 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
                   </button>
                   <button
                     onClick={() => setSignColor("dark")}
-                    className={`px-2.5 py-1 rounded text-[10px] font-bold ${signColor === "dark" ? "bg-slate-900 text-white" : "bg-slate-200 text-slate-700"}`}
+                    className={`px-2.5 py-1 rounded text-[10px] font-bold ${signColor === "dark" ? "bg-slate-900 text-white" : "bg-slate-200 text-[var(--ink-2)]"}`}
                   >
                     Midnight Black
                   </button>
@@ -108,17 +108,17 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
           </div>
 
           {/* SHOP MOCKUP VISUAL CONTAINER */}
-          <div className="relative bg-slate-200 p-6 sm:p-12 rounded-3xl border border-slate-300 overflow-hidden shadow-inner">
+          <div className="relative bg-slate-200 p-6 sm:p-12 rounded-xl border border-slate-300 overflow-hidden shadow-inner">
             
             {/* Store Exterior Structure */}
-            <div className="max-w-3xl mx-auto bg-slate-100 rounded-2xl border-4 border-slate-400 shadow-2xl overflow-hidden">
+            <div className="max-w-3xl mx-auto bg-slate-100 rounded-lg border-4 border-slate-400 shadow-sm overflow-hidden">
               
               {/* THE OFFICIAL UNITE SOLAR BRANDED SIGNBOARD */}
               <div
                 className={`p-6 text-center border-b-4 border-slate-400 relative transition-colors duration-300 ${
                   signColor === "emerald"
-                    ? "bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 text-white"
-                    : "bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white"
+                    ? "text-white bg-[var(--navy)]"
+                    : "text-white bg-[var(--navy)]"
                 }`}
               >
                 {/* Glow lights Effect */}
@@ -133,13 +133,13 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
 
                   {/* Center: Authorised Franchise Badge & Partner Shop Name */}
                   <div className="text-center sm:text-right space-y-1">
-                    <div className="inline-block bg-[#FF5D00] text-white text-[10px] font-black px-2.5 py-0.5 rounded uppercase tracking-wider shadow-xs">
+                    <div className="inline-block bg-[var(--cta)] text-white text-[10px] font-semibold px-2.5 py-0.5 rounded uppercase tracking-wider shadow-xs">
                       AUTHORISED FRANCHISE PARTNER
                     </div>
-                    <div className="text-xl sm:text-2xl font-black tracking-tight text-white uppercase drop-shadow-md">
+                    <div className="text-xl sm:text-2xl font-semibold tracking-tight text-white uppercase drop-shadow-md">
                       {storeName || "YOUR STORE NAME"}
                     </div>
-                    <div className="text-[11px] font-bold text-emerald-300 uppercase tracking-widest">
+                    <div className="text-[11px] font-bold text-[var(--on-dark-accent)] uppercase tracking-widest">
                       SOLAR PRODUCTS • HYBRID INVERTERS • PUMPS • ROOFTOP SOLUTIONS
                     </div>
                   </div>
@@ -148,7 +148,7 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
                 {/* Sub-strip with City & Contact */}
                 <div className="mt-4 pt-2 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-300 font-semibold uppercase tracking-wider px-2">
                   <span>LOCATION: {townName || "LOCAL TERRITORY"}</span>
-                  <span className="text-orange-400">POWERED BY UNITE SOLAR TECH ECOSYSTEM</span>
+                  <span className="text-[var(--on-dark-amber)]">POWERED BY UNITE SOLAR TECH ECOSYSTEM</span>
                 </div>
               </div>
 
@@ -156,13 +156,13 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
               <div className="bg-slate-300 p-6 grid grid-cols-12 gap-4 items-stretch min-h-[200px]">
                 
                 {/* Left Window: Solar Module & Inverter Display */}
-                <div className="col-span-5 bg-gradient-to-b from-slate-200 to-slate-300 border-2 border-slate-400 rounded-xl p-3 flex flex-col justify-between items-center text-center shadow-inner">
+                <div className="col-span-5 border-2 border-slate-400 rounded-xl p-3 flex flex-col justify-between items-center text-center shadow-inner bg-[var(--surface-2)]">
                   <span className="text-[10px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded shadow-xs">
                     Solar Panel Display Stand
                   </span>
-                  <div className="w-full h-24 bg-gradient-to-br from-blue-900 to-slate-900 rounded-lg border border-blue-500/40 p-2 text-white text-[9px] flex flex-col justify-between shadow-md">
+                  <div className="w-full h-24 rounded-lg border border-blue-500/40 p-2 text-white text-[9px] flex flex-col justify-between shadow-md bg-[var(--navy)]">
                     <div className="flex justify-between items-center">
-                      <span className="font-bold text-orange-400">UNITE TOPCon 550W</span>
+                      <span className="font-bold text-[var(--on-dark-amber)]">UNITE TOPCon 550W</span>
                       <span className="bg-emerald-500 text-white text-[8px] px-1 rounded">22.8% Eff</span>
                     </div>
                     <div className="grid grid-cols-4 gap-1 opacity-40">
@@ -183,18 +183,18 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
                 </div>
 
                 {/* Right Window: Hybrid Inverter & Battery Rack */}
-                <div className="col-span-5 bg-gradient-to-b from-slate-200 to-slate-300 border-2 border-slate-400 rounded-xl p-3 flex flex-col justify-between items-center text-center shadow-inner">
+                <div className="col-span-5 border-2 border-slate-400 rounded-xl p-3 flex flex-col justify-between items-center text-center shadow-inner bg-[var(--surface-2)]">
                   <span className="text-[10px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded shadow-xs">
                     Inverter & Lithium Battery Display
                   </span>
                   <div className="w-full space-y-1.5">
                     <div className="bg-slate-800 text-white text-[9px] p-2 rounded-md font-bold flex justify-between items-center">
                       <span>Unite 5kVA Hybrid Inverter</span>
-                      <span className="text-emerald-400">Godrej Partner</span>
+                      <span className="text-[var(--on-dark-accent)]">Godrej Partner</span>
                     </div>
                     <div className="bg-emerald-900 text-white text-[9px] p-2 rounded-md font-bold flex justify-between items-center">
                       <span>Lithium-ion BESS Storage</span>
-                      <span className="text-orange-400">10 Year Warranty</span>
+                      <span className="text-[var(--on-dark-amber)]">10 Year Warranty</span>
                     </div>
                   </div>
                 </div>
@@ -204,7 +204,7 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
             </div>
 
             <div className="text-center mt-4">
-              <span className="text-xs font-semibold text-slate-500 bg-white/80 px-4 py-1 rounded-full shadow-xs">
+              <span className="text-xs font-semibold text-[var(--ink-3)] bg-white/80 px-4 py-1 rounded-full shadow-xs">
                 ▲ Digital rendering of your store front with official Unite Solar glow signboard
               </span>
             </div>
@@ -218,9 +218,9 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
           {brandingAssets.map((asset, idx) => {
             const IconC = asset.icon;
             return (
-              <div key={idx} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md space-y-3">
+              <div key={idx} className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm hover:shadow-md space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="p-3 bg-emerald-100 text-emerald-800 rounded-2xl">
+                  <div className="p-3 bg-emerald-100 text-emerald-800 rounded-lg">
                     <IconC className="w-6 h-6" />
                   </div>
                   <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200">
@@ -238,7 +238,7 @@ export const StoreBrandingMockup: React.FC<StoreBrandingMockupProps> = ({ onSele
         <div className="text-center pt-4">
           <button
             onClick={() => onSelectView("apply")}
-            className="bg-[#FF5D00] hover:bg-orange-600 text-white px-8 py-4 rounded-2xl font-bold text-sm uppercase tracking-wider shadow-lg transition inline-flex items-center gap-2"
+            className="bg-[var(--cta)] hover:bg-orange-600 text-white px-8 py-4 rounded-lg font-bold text-sm uppercase tracking-wider shadow-sm transition inline-flex items-center gap-2"
           >
             <Sparkles className="w-5 h-5" />
             <span>CLAIM YOUR STORE BRANDING & APPLY</span>

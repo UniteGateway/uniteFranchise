@@ -1,1185 +1,1020 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Smartphone,
-  Sparkles,
-  Plus,
-  Send,
+  Store,
+  Users,
   FileText,
-  DollarSign,
-  TrendingUp,
+  Wrench,
   Package,
+  LifeBuoy,
   CheckCircle2,
-  Clock,
-  ChevronRight,
-  Sun,
-  ShieldCheck,
-  AlertTriangle,
-  Award,
-  Zap,
-  MessageCircle,
-  PhoneCall,
-  Search,
-  Download,
-  Share2,
-  Calendar,
-  Layers,
-  ArrowUpRight
+  Circle,
+  IndianRupee,
+  TrendingUp,
+  RefreshCw,
+  Inbox,
 } from "lucide-react";
+import { api, ApiError, type ApiEnvelope } from "../lib/api";
+import { useAuth } from "../lib/authContext";
 import {
-  PartnerLead,
-  PartnerQuotationItem,
-  PartnerDashboardSummary
-} from "../types";
-import {
-  samplePartnerSummary,
-  samplePartnerLeads,
-  samplePartnerQuotations,
-} from "../data/phase4Data";
+  Card,
+  CardHeader,
+  StatTile,
+  StatusPill,
+  type StatusTone,
+  Button,
+  Segmented,
+  EmptyState,
+  ModuleLoading,
+  Pager,
+} from "./ui/primitives";
+
+/** Where partner support actually goes — a staffed desk, not an in-app queue. */
+const SUPPORT_PHONE = "+91 96676 60773";
+const SUPPORT_WHATSAPP = "919667660773";
 
 interface PartnerAppViewProps {
   onNavigateView?: (view: any) => void;
 }
 
-export const PartnerAppView: React.FC<PartnerAppViewProps> = ({ onNavigateView }) => {
-  const [activeTab, setActiveTab] = useState<"dashboard" | "leads" | "quotation" | "inventory" | "performance">("dashboard");
-  const [summary] = useState<PartnerDashboardSummary>(samplePartnerSummary);
-  const [leads, setLeads] = useState<PartnerLead[]>(samplePartnerLeads);
-  const [quotations, setQuotations] = useState<PartnerQuotationItem[]>(samplePartnerQuotations);
-  const [searchLeadQuery, setSearchLeadQuery] = useState("");
-  const [selectedLead, setSelectedLead] = useState<PartnerLead | null>(samplePartnerLeads[0]);
-  const [showAddLeadModal, setShowAddLeadModal] = useState(false);
-  const [showQuoteModal, setShowQuoteModal] = useState(false);
-  const [showSuccessToast, setShowSuccessToast] = useState<string | null>(null);
+interface Summary {
+  franchiseNumber: string;
+  partnerName: string;
+  contactEmail?: string | null;
+  status: string;
+  activationDate: string | null;
+  storeLaunchDate: string | null;
+  activeLeadsCount: number;
+  wonCustomersCount: number;
+  activeQuotationsCount: number;
+  runningProjectsCount: number;
+  stockCount: number;
+  openTickets: number;
+  totalRevenueInr: number;
+  earnedProfitShare: number;
+}
 
-  // New Lead Form State
-  const [newLeadForm, setNewLeadForm] = useState({
-    customerName: "",
-    mobile: "",
-    city: "Jaipur",
+interface Onboarding {
+  tasks: Array<{
+    id: string;
+    taskType: string;
+    status: string;
+    notes: string | null;
+  }>;
+  completed: number;
+  total: number;
+  percentComplete: number;
+}
+
+type Tab = "overview" | "leads" | "customers" | "quotations" | "projects" | "stock";
+
+const inr = (n: number) =>
+  n >= 10_000_000
+    ? `₹${(n / 10_000_000).toFixed(2)} Cr`
+    : n >= 100_000
+      ? `₹${(n / 100_000).toFixed(1)} L`
+      : `₹${Math.round(n).toLocaleString("en-IN")}`;
+
+const date = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "—";
+
+function toneForStatus(status: string): StatusTone {
+  const s = (status || "").toUpperCase();
+  if (["COMPLETED", "ACTIVE", "CONFIRMED", "RESOLVED", "CLOSED"].includes(s))
+    return "good";
+  if (["OPEN", "PENDING", "GENERATED", "IN_PROGRESS"].includes(s))
+    return "warning";
+  if (["REJECTED", "CANCELLED", "FAILED"].includes(s)) return "critical";
+  return "info";
+}
+
+/**
+ * Partner app — the franchisee's own view of their business.
+ *
+ * Every figure here comes from /api/partner/*, which is scoped server-side to the
+ * franchise the signed-in partner owns. The version this replaces rendered
+ * src/data/phase4Data.ts and its "add lead" button discarded the record, so the numbers
+ * on screen belonged to nobody.
+ */
+export const PartnerAppView: React.FC<PartnerAppViewProps> = ({
+  onNavigateView,
+}) => {
+  const { hasRole } = useAuth();
+  // HQ staff have no franchise of their own, so /api/partner/* would 404 for them. The API
+  // already lets these roles pass ?franchiseId= to inspect a partner's account (how HQ
+  // supports a partner over the phone); this picker is the UI for that.
+  const isStaff = hasRole("SUPER_ADMIN", "ADMIN", "SALES_MANAGER");
+
+  const [tab, setTab] = useState<Tab>("overview");
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [onboarding, setOnboarding] = useState<Onboarding | null>(null);
+  const [rows, setRows] = useState<Record<string, any[]>>({});
+  const [listMeta, setListMeta] = useState({ total: 0, page: 1, pages: 1 });
+  const [listPage, setListPage] = useState(1);
+  const [listLoading, setListLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [franchises, setFranchises] = useState<
+    Array<{ id: string; franchiseNumber: string; status: string }>
+  >([]);
+  const [franchiseId, setFranchiseId] = useState<string | null>(null);
+  const [franchiseSearch, setFranchiseSearch] = useState("");
+  const [listLoaded, setListLoaded] = useState(!isStaff);
+  const summaryGen = useRef(0);
+  const listGen = useRef(0);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [leadForm, setLeadForm] = useState({
+    name: "",
+    phone: "",
+    city: "",
     state: "Rajasthan",
-    systemCapacityInterest: "5 kW On-Grid Residential",
-    budgetInr: 280000,
-    source: "DIRECT_STORE" as const,
   });
-
-  // Quotation Builder State
-  const [quoteBuilder, setQuoteBuilder] = useState({
-    customerName: "Gopal Agarwal",
-    customerMobile: "+91 98290 11234",
-    customerAddress: "Plot 42, Vaishali Nagar, Jaipur",
-    systemCapacityKw: 5,
-    panelModel: "Waaree 550W Mono PERC Bifacial",
-    panelQty: 9,
-    inverterModel: "Godrej 5kW 3-Phase Smart Inverter",
-    inverterQty: 1,
-    structureType: "Elevated High-Grade Galvanized GI (1.5m clearance)",
-    equipmentCostInr: 215000,
-    installationCostInr: 32000,
+  const [customerForm, setCustomerForm] = useState({
+    name: "",
+    phone: "",
+    address: "",
+    city: "",
+    state: "Rajasthan",
   });
+  const [stockForm, setStockForm] = useState({
+    productId: "",
+    type: "PURCHASE",
+    quantity: "1",
+  });
+  const [saving, setSaving] = useState(false);
 
-  const handleCreateLead = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newLeadForm.customerName || !newLeadForm.mobile) return;
-
-    const newLead: PartnerLead = {
-      id: `PL-00${leads.length + 1}`,
-      customerName: newLeadForm.customerName,
-      mobile: newLeadForm.mobile,
-      city: newLeadForm.city,
-      state: newLeadForm.state,
-      source: newLeadForm.source,
-      systemCapacityInterest: newLeadForm.systemCapacityInterest,
-      budgetInr: Number(newLeadForm.budgetInr),
-      stage: "NEW",
-      createdDate: new Date().toISOString().split("T")[0],
-      lastContactDate: new Date().toISOString().split("T")[0],
-      aiRecommendedNextAction: "Newly captured store lead. Recommend sending PM Surya Ghar subsidy brochure and scheduling preliminary rooftop survey.",
-      aiSuggestedChannel: "WHATSAPP",
-      followUpDueDate: new Date(Date.now() + 86400000).toISOString().split("T")[0],
-      assignedExecutive: summary.partnerName,
+  // Staff pick a franchise before anything can load; partners never see this list.
+  // Search is server-side so HQ is not limited to the first 100 franchises.
+  useEffect(() => {
+    if (!isStaff) return;
+    let cancelled = false;
+    const handle = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const params = new URLSearchParams({ limit: "20" });
+          if (franchiseSearch.trim()) params.set("search", franchiseSearch.trim());
+          const r = await api.get<ApiEnvelope<any[]>>(
+            `/api/franchises?${params.toString()}`,
+          );
+          if (cancelled) return;
+          const list = (r.data ?? []).map((f) => ({
+            id: String(f.id),
+            franchiseNumber: String(f.franchiseNumber ?? f.id),
+            status: String(f.status ?? ""),
+          }));
+          setFranchises(list);
+          setFranchiseId((current) => {
+            if (current && list.some((f) => f.id === current)) return current;
+            return current ?? list[0]?.id ?? null;
+          });
+        } catch {
+          // Non-fatal: without the list the screen just falls back to the caller's own franchise.
+        } finally {
+          if (!cancelled) setListLoaded(true);
+        }
+      })();
+    }, franchiseSearch ? 300 : 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
     };
+  }, [isStaff, franchiseSearch]);
 
-    setLeads([newLead, ...leads]);
-    setSelectedLead(newLead);
-    setShowAddLeadModal(false);
-    setNewLeadForm({
-      customerName: "",
-      mobile: "",
-      city: "Jaipur",
-      state: "Rajasthan",
-      systemCapacityInterest: "5 kW On-Grid Residential",
-      budgetInr: 280000,
-      source: "DIRECT_STORE",
-    });
-    triggerToast("New Lead Created & AI Next Action Initialized!");
-  };
-
-  const handleGenerateQuotation = (e: React.FormEvent) => {
-    e.preventDefault();
-    const subtotal = quoteBuilder.equipmentCostInr + quoteBuilder.installationCostInr;
-    const gst = Math.round(subtotal * 0.18);
-    const total = subtotal + gst;
-    const subsidy = quoteBuilder.systemCapacityKw <= 2 ? 60000 : quoteBuilder.systemCapacityKw >= 3 ? 78000 : 30000;
-    const net = total - subsidy;
-
-    const newQuot: PartnerQuotationItem = {
-      id: `QUOT-2026-0${quotations.length + 893}`,
-      quotationNumber: `US/RJ/2026/0${quotations.length + 893}`,
-      customerName: quoteBuilder.customerName,
-      customerMobile: quoteBuilder.customerMobile,
-      customerAddress: quoteBuilder.customerAddress,
-      systemCapacityKw: quoteBuilder.systemCapacityKw,
-      panelModel: quoteBuilder.panelModel,
-      panelQty: quoteBuilder.panelQty,
-      inverterModel: quoteBuilder.inverterModel,
-      inverterQty: quoteBuilder.inverterQty,
-      structureType: quoteBuilder.structureType,
-      equipmentCostInr: quoteBuilder.equipmentCostInr,
-      installationCostInr: quoteBuilder.installationCostInr,
-      gst18Inr: gst,
-      subtotalInr: total,
-      pmSuryaGharSubsidyInr: subsidy,
-      netPayableInr: net,
-      status: "SENT_TO_CUSTOMER",
-      createdDate: new Date().toISOString().split("T")[0],
-      validUntil: new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0],
-      financingOptionIncluded: true,
-    };
-
-    setQuotations([newQuot, ...quotations]);
-    setShowQuoteModal(false);
-    triggerToast(`PDF Quotation ${newQuot.quotationNumber} Generated & Dispatched via WhatsApp!`);
-  };
-
-  const triggerToast = (msg: string) => {
-    setShowSuccessToast(msg);
-    setTimeout(() => setShowSuccessToast(null), 4000);
-  };
-
-  const filteredLeads = leads.filter(
-    (l) =>
-      l.customerName.toLowerCase().includes(searchLeadQuery.toLowerCase()) ||
-      l.mobile.includes(searchLeadQuery) ||
-      l.city.toLowerCase().includes(searchLeadQuery.toLowerCase())
+  const withScope = useCallback(
+    (path: string, extra?: Record<string, string>) => {
+      const params = new URLSearchParams(extra);
+      if (franchiseId) params.set("franchiseId", franchiseId);
+      const qs = params.toString();
+      return `/api/partner/${path}${qs ? `?${qs}` : ""}`;
+    },
+    [franchiseId],
   );
 
+  const load = useCallback(async () => {
+    // Staff must wait for the franchise list; firing now would 404 on their own account.
+    if (isStaff && !listLoaded) return;
+    if (isStaff && !franchiseId) {
+      setLoading(false);
+      setError("No franchise selected. Pick one above to inspect it.");
+      return;
+    }
+    const id = ++summaryGen.current;
+
+    setLoading(true);
+    setError(null);
+    try {
+      const [s, o] = await Promise.all([
+        api.get<ApiEnvelope<Summary>>(withScope("summary")),
+        api.get<ApiEnvelope<Onboarding>>(withScope("onboarding")),
+      ]);
+      if (id !== summaryGen.current) return;
+      setSummary(s.data);
+      setOnboarding(o.data);
+    } catch (err) {
+      if (id !== summaryGen.current) return;
+      setError(
+        err instanceof ApiError
+          ? err.code === "NO_FRANCHISE"
+            ? isStaff
+              ? "No franchise selected. Pick one above to inspect it."
+              : "This account is not linked to a franchise yet. An administrator links it when the franchise is activated."
+            : err.message
+          : "Could not reach the server.",
+      );
+    } finally {
+      if (id === summaryGen.current) setLoading(false);
+    }
+  }, [isStaff, franchiseId, listLoaded, withScope]);
+
+  const loadList = useCallback(async () => {
+    if (tab === "overview") return;
+    if (isStaff && !listLoaded) return;
+    if (isStaff && !franchiseId) return;
+    const id = ++listGen.current;
+    setListLoading(true);
+    try {
+      const r = await api.get<ApiEnvelope<any[]>>(
+        withScope(tab, { page: String(listPage), limit: "20" }),
+      );
+      if (id !== listGen.current) return;
+      setRows((current) => ({ ...current, [tab]: r.data ?? [] }));
+      setListMeta({
+        total: r.meta?.total ?? (r.data ?? []).length,
+        page: r.meta?.page ?? listPage,
+        pages: r.meta?.pages ?? 1,
+      });
+    } catch {
+      if (id !== listGen.current) return;
+      setRows((current) => ({ ...current, [tab]: [] }));
+      setListMeta({ total: 0, page: 1, pages: 1 });
+    } finally {
+      if (id === listGen.current) setListLoading(false);
+    }
+  }, [tab, listPage, isStaff, listLoaded, franchiseId, withScope]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    void loadList();
+  }, [loadList]);
+
+  const completeTask = async (taskId: string) => {
+    setSaving(true);
+    setFormError(null);
+    try {
+      const path = franchiseId
+        ? `/api/partner/onboarding/${taskId}?franchiseId=${encodeURIComponent(franchiseId)}`
+        : `/api/partner/onboarding/${taskId}`;
+      await api.patch(path, { status: "COMPLETED" });
+      await load();
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.message : "Could not complete the task.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addLead = async () => {
+    if (!leadForm.name.trim() || !leadForm.phone.trim() || !leadForm.city.trim()) {
+      setFormError("Lead name, phone and city are required.");
+      return;
+    }
+    setSaving(true);
+    setFormError(null);
+    try {
+      const path = franchiseId
+        ? `/api/partner/leads?franchiseId=${encodeURIComponent(franchiseId)}`
+        : "/api/partner/leads";
+      await api.post(path, leadForm);
+      setLeadForm({ name: "", phone: "", city: "", state: "Rajasthan" });
+      await Promise.all([load(), loadList()]);
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.message : "Could not add lead.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addCustomer = async () => {
+    if (
+      !customerForm.name.trim() ||
+      !customerForm.phone.trim() ||
+      !customerForm.address.trim() ||
+      !customerForm.city.trim()
+    ) {
+      setFormError("Customer name, phone, address and city are required.");
+      return;
+    }
+    setSaving(true);
+    setFormError(null);
+    try {
+      const path = franchiseId
+        ? `/api/partner/customers?franchiseId=${encodeURIComponent(franchiseId)}`
+        : "/api/partner/customers";
+      await api.post(path, customerForm);
+      setCustomerForm({
+        name: "",
+        phone: "",
+        address: "",
+        city: "",
+        state: "Rajasthan",
+      });
+      await Promise.all([load(), loadList()]);
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.message : "Could not add customer.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const moveStock = async () => {
+    if (!stockForm.productId.trim() || !stockForm.quantity) {
+      setFormError("Product and quantity are required.");
+      return;
+    }
+    setSaving(true);
+    setFormError(null);
+    try {
+      const path = franchiseId
+        ? `/api/partner/stock?franchiseId=${encodeURIComponent(franchiseId)}`
+        : "/api/partner/stock";
+      await api.post(path, {
+        productId: stockForm.productId.trim(),
+        type: stockForm.type,
+        quantity: Number(stockForm.quantity),
+      });
+      setStockForm({ productId: "", type: "PURCHASE", quantity: "1" });
+      await Promise.all([load(), loadList()]);
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.message : "Could not record stock.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const tabs = useMemo(
+    () => [
+      { value: "overview" as const, label: "Overview" },
+      {
+        value: "leads" as const,
+        label: "Leads",
+        count: summary?.activeLeadsCount ?? 0,
+      },
+      {
+        value: "customers" as const,
+        label: "Customers",
+        count: summary?.wonCustomersCount ?? 0,
+      },
+      {
+        value: "quotations" as const,
+        label: "Quotations",
+        count: summary?.activeQuotationsCount ?? 0,
+      },
+      {
+        value: "projects" as const,
+        label: "Projects",
+        count: summary?.runningProjectsCount ?? 0,
+      },
+      {
+        value: "stock" as const,
+        label: "Stock",
+        count: summary?.stockCount ?? 0,
+      },
+    ],
+    [summary],
+  );
+
+  if (loading) {
+    return <ModuleLoading label="Loading partner app" />;
+  }
+
+  if (error) {
+    return (
+      <div className="mx-auto max-w-[1400px] px-4 py-10 sm:px-6 lg:px-8">
+        <Card>
+          <EmptyState
+            icon={Store}
+            title={isStaff ? "No franchise to inspect" : "No franchise linked"}
+            description={
+              isStaff && franchises.length === 0
+                ? "No franchises exist yet. One appears here once an application is approved and activated."
+                : error
+            }
+            action={
+              <Button icon={RefreshCw} onClick={() => void load()}>
+                Try again
+              </Button>
+            }
+          />
+        </Card>
+      </div>
+    );
+  }
+
   return (
-    <div id="unite-partner-app-container" className="min-h-screen bg-slate-950 text-slate-100 pb-20">
-      {/* Toast Notification */}
-      {showSuccessToast && (
-        <div className="fixed top-6 right-6 z-50 bg-emerald-600 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-emerald-400 animate-bounce">
-          <CheckCircle2 className="w-5 h-5" />
-          <span className="font-semibold text-sm">{showSuccessToast}</span>
+    <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
+      {/* Header */}
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow mb-2">
+            {summary?.franchiseNumber} · activated{" "}
+            {date(summary?.activationDate ?? null)}
+          </p>
+          <h1 className="font-display text-[30px] leading-none text-[var(--ink)]">
+            {summary?.partnerName}
+          </h1>
+          <p className="mt-2 text-[13.5px] text-[var(--ink-3)]">
+            {summary?.contactEmail ? `${summary.contactEmail} · ` : ""}
+            Your store, pipeline and commercial position.
+          </p>
         </div>
-      )}
-
-      {/* Mobile-First Header with Platform Switcher */}
-      <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 py-3">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-bold shadow-inner">
-              <Smartphone className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-bold text-base text-white tracking-wide">Unite Solar Partner</h1>
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 bg-amber-500/10 text-amber-400 border border-amber-500/30 rounded-full">
-                  PWA Mobile OS
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 truncate max-w-[220px] sm:max-w-md">
-                {summary.storeName} ({summary.partnerName})
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              id="partner-quick-new-lead-btn"
-              onClick={() => setShowAddLeadModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg transition-all shadow-md shadow-amber-500/20"
-            >
-              <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">Add Lead</span>
-            </button>
-            <button
-              id="partner-quick-new-quote-btn"
-              onClick={() => setShowQuoteModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs font-semibold rounded-lg border border-amber-500/30 transition-all"
-            >
-              <FileText className="w-4 h-4" />
-              <span className="hidden sm:inline">New Quote</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="max-w-6xl mx-auto flex items-center gap-1 mt-3 overflow-x-auto no-scrollbar border-t border-slate-800/60 pt-2">
-          {[
-            { id: "dashboard", label: "My Business", icon: Sun },
-            { id: "leads", label: `Leads (${leads.length})`, icon: MessageCircle },
-            { id: "quotation", label: `Quotations (${quotations.length})`, icon: FileText },
-            { id: "inventory", label: "My Inventory", icon: Package },
-            { id: "performance", label: "Performance", icon: Award },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                id={`partner-tab-${tab.id}`}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg whitespace-nowrap transition-all ${
-                  isActive
-                    ? "bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20"
-                    : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
-                }`}
+        <div className="flex items-center gap-2">
+          {isStaff && (
+            <label className="flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--ink-3)]">
+              <span className="eyebrow">Viewing</span>
+              <input
+                value={franchiseSearch}
+                onChange={(e) => setFranchiseSearch(e.target.value)}
+                placeholder="Search franchise number…"
+                aria-label="Search franchises"
+                className="w-44 rounded-[var(--r-sm)] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1.5 text-[13px] text-[var(--ink)]"
+              />
+              <select
+                value={franchiseId ?? ""}
+                onChange={(e) => {
+                  setFranchiseId(e.target.value || null);
+                  setListPage(1);
+                }}
+                className="rounded-[var(--r-sm)] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1.5 text-[13px] text-[var(--ink)]"
               >
-                <Icon className="w-4 h-4" />
-                {tab.label}
-              </button>
-            );
-          })}
+                {franchises.length === 0 && (
+                  <option value="">No matches</option>
+                )}
+                {franchises.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.franchiseNumber}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <StatusPill tone={summary?.status === "ACTIVE" ? "good" : "warning"}>
+            {summary?.status ?? "UNKNOWN"}
+          </StatusPill>
+          <Button icon={RefreshCw} onClick={() => void load()}>
+            Refresh
+          </Button>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        {/* ===================== TAB 1: MY BUSINESS DASHBOARD ===================== */}
-        {activeTab === "dashboard" && (
-          <div className="space-y-6">
-            {/* Top KPI Metrics Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 relative overflow-hidden shadow-lg">
-                <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-1">
-                  <span>Total Revenue</span>
-                  <DollarSign className="w-4 h-4 text-emerald-400" />
-                </div>
-                <div className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                  ₹{(summary.totalRevenueInr / 100000).toFixed(1)}L
-                </div>
-                <div className="text-[11px] text-emerald-400 mt-1 flex items-center gap-1 font-medium">
-                  <TrendingUp className="w-3 h-3" /> +{summary.targetAchievementPct}% of monthly target
-                </div>
-              </div>
+      {/* Stats */}
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <StatTile
+          label="Active leads"
+          value={summary?.activeLeadsCount ?? 0}
+          icon={Users}
+          tone="brand"
+          hint="Captured by you"
+        />
+        <StatTile
+          label="Customers"
+          value={summary?.wonCustomersCount ?? 0}
+          icon={Store}
+          tone="good"
+          hint="Won and onboarded"
+        />
+        <StatTile
+          label="Open quotations"
+          value={summary?.activeQuotationsCount ?? 0}
+          icon={FileText}
+          tone="warning"
+          hint="Awaiting decision"
+        />
+        <StatTile
+          label="Order revenue"
+          value={inr(summary?.totalRevenueInr ?? 0)}
+          icon={IndianRupee}
+          tone="brand"
+          hint="All sales orders"
+        />
+        <StatTile
+          label="Your profit share"
+          value={inr(summary?.earnedProfitShare ?? 0)}
+          icon={TrendingUp}
+          tone="accent"
+          hint="Earned on services"
+        />
+      </div>
 
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 relative overflow-hidden shadow-lg">
-                <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-1">
-                  <span>20% Net Profit Share</span>
-                  <Award className="w-4 h-4 text-amber-400" />
-                </div>
-                <div className="text-xl sm:text-2xl font-bold text-amber-400 tracking-tight">
-                  ₹{(summary.earnedProfitShareInr / 100000).toFixed(2)}L
-                </div>
-                <div className="text-[11px] text-slate-400 mt-1">Accrued & Realized</div>
-              </div>
+      <div className="mb-4">
+        <Segmented<Tab>
+          value={tab}
+          onChange={(next) => {
+            setTab(next);
+            setListPage(1);
+          }}
+          options={tabs}
+        />
+      </div>
 
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 relative overflow-hidden shadow-lg">
-                <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-1">
-                  <span>Active Leads / Opps</span>
-                  <MessageCircle className="w-4 h-4 text-blue-400" />
-                </div>
-                <div className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                  {summary.activeLeadsCount}
-                </div>
-                <div className="text-[11px] text-blue-400 mt-1">{summary.runningProjectsCount} active EPC installations</div>
-              </div>
+      {formError && (
+        <p role="alert" className="mb-4 text-[13px] text-[var(--bad)]">
+          {formError}
+        </p>
+      )}
 
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 relative overflow-hidden shadow-lg">
-                <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-1">
-                  <span>Regional Sales Rank</span>
-                  <Zap className="w-4 h-4 text-purple-400" />
-                </div>
-                <div className="text-xl sm:text-2xl font-bold text-purple-300 tracking-tight">
-                  #{summary.nationalSalesRank}
-                </div>
-                <div className="text-[11px] text-slate-400 mt-1">Top tier among {summary.totalFranchisesInRegion} partners</div>
+      {tab === "overview" ? (
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <Card flush>
+            <div className="border-b border-[var(--line)] px-5 py-4">
+              <CardHeader
+                title="Store launch checklist"
+                subtitle={`${onboarding?.completed ?? 0} of ${onboarding?.total ?? 0} complete`}
+              />
+              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-inset)]">
+                <div
+                  className="h-full rounded-full bg-[var(--navy)] transition-[width] duration-700"
+                  style={{ width: `${onboarding?.percentComplete ?? 0}%` }}
+                />
               </div>
             </div>
-
-            {/* AI Advisor Card: High Priority Next Actions */}
-            <div className="bg-gradient-to-r from-amber-500/10 via-slate-900 to-slate-900 border border-amber-500/30 rounded-2xl p-5 shadow-xl">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center">
-                    <Sparkles className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                      Unite Sales AI — Priority Action Queue
-                      <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/30">
-                        Advisory Only
-                      </span>
-                    </h3>
-                  </div>
-                </div>
-                <span className="text-xs text-slate-400">{leads.length} Pending Tasks</span>
-              </div>
-
-              <div className="space-y-2.5">
-                {leads.slice(0, 2).map((lead) => (
-                  <div
-                    key={lead.id}
-                    className="bg-slate-950/80 border border-slate-800/80 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            <ul className="divide-y divide-[var(--line)]">
+              {(onboarding?.tasks ?? []).map((task) => {
+                const done = task.status === "COMPLETED";
+                return (
+                  <li
+                    key={task.id}
+                    className="flex items-center gap-3 px-5 py-3"
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-xs text-white">{lead.customerName}</span>
-                        <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded">
-                          {lead.systemCapacityInterest}
-                        </span>
-                        <span className="text-[10px] text-amber-400 font-mono">₹{(lead.budgetInr / 100000).toFixed(1)}L</span>
-                      </div>
-                      <p className="text-xs text-slate-300 flex items-start gap-1.5">
-                        <span className="text-amber-400 font-bold shrink-0">AI Action:</span>
-                        <span>{lead.aiRecommendedNextAction}</span>
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                      {lead.aiSuggestedChannel === "WHATSAPP" ? (
-                        <button
-                          onClick={() => triggerToast(`Opening WhatsApp template for ${lead.customerName}...`)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-all"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                          Send WhatsApp
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => triggerToast(`Dialing ${lead.customerName} at ${lead.mobile}...`)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-lg transition-all"
-                        >
-                          <PhoneCall className="w-3.5 h-3.5" />
-                          Call Client
-                        </button>
-                      )}
-                      <button
-                        onClick={() => {
-                          setSelectedLead(lead);
-                          setActiveTab("leads");
-                        }}
-                        className="p-1.5 text-slate-400 hover:text-white bg-slate-800 rounded-lg"
+                    {done ? (
+                      <CheckCircle2
+                        className="h-[17px] w-[17px] shrink-0 text-[var(--good)]"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Circle
+                        className="h-[17px] w-[17px] shrink-0 text-[var(--ink-4)]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span
+                      className={`flex-1 text-[13.5px] ${done ? "text-[var(--ink-3)] line-through" : "text-[var(--ink)]"}`}
+                    >
+                      {task.taskType}
+                    </span>
+                    {done ? (
+                      <StatusPill tone="good">Done</StatusPill>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        disabled={saving}
+                        onClick={() => void completeTask(task.id)}
                       >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
+                        Mark complete
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+
+          <aside className="flex flex-col gap-5">
+            <Card>
+              <CardHeader title="Your store" subtitle="Franchise record" />
+              <dl className="mt-4 flex flex-col gap-3">
+                {[
+                  ["Franchise number", summary?.franchiseNumber ?? "—"],
+                  ["Activated", date(summary?.activationDate ?? null)],
+                  ["Target launch", date(summary?.storeLaunchDate ?? null)],
+                  [
+                    "Running projects",
+                    String(summary?.runningProjectsCount ?? 0),
+                  ],
+                ].map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="flex items-baseline justify-between gap-3 border-b border-[var(--line)] pb-2 last:border-0"
+                  >
+                    <dt className="text-[13px] text-[var(--ink-3)]">{label}</dt>
+                    <dd className="text-[13px] font-medium text-[var(--ink)]">
+                      {value}
+                    </dd>
                   </div>
                 ))}
-              </div>
-            </div>
+              </dl>
+            </Card>
 
-            {/* Quick Actions & Shortcut Modules */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Quick Sizing & Quotation Generator */}
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4.5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center gap-2 text-amber-400 mb-2">
-                    <FileText className="w-5 h-5" />
-                    <h4 className="font-bold text-sm text-white">Instant Solar Quotation</h4>
-                  </div>
-                  <p className="text-xs text-slate-400 mb-4">
-                    Create customized 3kW to 50kW proposals with itemized BOM, 18% GST calculation, and PM Surya Ghar subsidy offset.
-                  </p>
-                </div>
-                <button
-                  id="partner-open-quote-builder"
-                  onClick={() => setShowQuoteModal(true)}
-                  className="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg transition-all flex items-center justify-center gap-2 shadow-md shadow-amber-500/20"
-                >
-                  <Plus className="w-4 h-4" />
-                  Launch Quotation Builder
-                </button>
-              </div>
-
-              {/* Showroom Working Stock Status */}
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4.5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2 text-blue-400">
-                      <Package className="w-5 h-5" />
-                      <h4 className="font-bold text-sm text-white">Showroom Working Stock</h4>
-                    </div>
-                    <span className="text-[10px] bg-red-500/20 text-red-400 px-2 py-0.5 rounded border border-red-500/30 font-semibold">
-                      {summary.lowStockItemsCount} Low
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-400 mb-2">
-                    Local stock valuation: <strong className="text-white">₹{(summary.localStockValuationInr / 100000).toFixed(1)} Lakhs</strong>
-                  </p>
-                  <div className="text-[11px] space-y-1 text-slate-300 mb-4">
-                    <div className="flex justify-between">
-                      <span>Waaree 550W Panels:</span>
-                      <span className="font-semibold text-emerald-400">24 in Stock</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Godrej 5kW Inverters:</span>
-                      <span className="font-semibold text-amber-400">2 Left (Reorder)</span>
-                    </div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setActiveTab("inventory")}
-                  className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5"
-                >
-                  <Package className="w-4 h-4 text-blue-400" />
-                  Manage Store Inventory
-                </button>
-              </div>
-
-              {/* Support & Field Service */}
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4.5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2 text-emerald-400">
-                      <ShieldCheck className="w-5 h-5" />
-                      <h4 className="font-bold text-sm text-white">Support & Customer Care</h4>
-                    </div>
-                    <span className="text-[10px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/30 font-semibold">
-                      CSAT {summary.csatRating}/5.0
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-400 mb-4">
-                    Direct access to HQ Technical Engineers, Warranty Claim desk, and DISCOM Net-Metering liaison officers.
-                  </p>
-                </div>
-                <button
-                  onClick={() => triggerToast("Connecting to HQ Partner Priority Helpline (2h SLA)...")}
-                  className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold text-xs rounded-lg transition-all flex items-center justify-center gap-2"
-                >
-                  <PhoneCall className="w-4 h-4" />
-                  HQ Technical Support Desk
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ===================== TAB 2: PARTNER LEAD MANAGEMENT ===================== */}
-        {activeTab === "leads" && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-white">Partner Lead & Customer Pipeline</h2>
-                <p className="text-xs text-slate-400">Capture, nurture, and convert regional solar inquiries with AI recommendations.</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="relative">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    value={searchLeadQuery}
-                    onChange={(e) => setSearchLeadQuery(e.target.value)}
-                    placeholder="Search by name, mobile, city..."
-                    className="bg-slate-900 border border-slate-800 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 w-48 sm:w-64"
-                  />
-                </div>
-                <button
-                  id="partner-leads-add-lead-btn"
-                  onClick={() => setShowAddLeadModal(true)}
-                  className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg transition-all flex items-center gap-1 shadow-md shadow-amber-500/20 shrink-0"
-                >
-                  <Plus className="w-4 h-4" />
-                  Add New Lead
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Leads List */}
-              <div className="lg:col-span-5 space-y-3">
-                {filteredLeads.map((lead) => {
-                  const isSelected = selectedLead?.id === lead.id;
-                  return (
-                    <div
-                      key={lead.id}
-                      onClick={() => setSelectedLead(lead)}
-                      className={`p-4 rounded-xl border transition-all cursor-pointer ${
-                        isSelected
-                          ? "bg-slate-900 border-amber-500 shadow-lg shadow-amber-500/10"
-                          : "bg-slate-900/60 border-slate-800 hover:border-slate-700"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h4 className="font-bold text-sm text-white">{lead.customerName}</h4>
-                          <p className="text-xs text-slate-400">{lead.mobile} • {lead.city}, {lead.state}</p>
-                        </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">
-                          {lead.stage}
-                        </span>
-                      </div>
-
-                      <div className="mt-3 flex items-center justify-between text-xs text-slate-300">
-                        <span className="font-mono text-emerald-400 font-semibold">{lead.systemCapacityInterest}</span>
-                        <span className="font-bold text-white">₹{(lead.budgetInr / 100000).toFixed(1)}L</span>
-                      </div>
-
-                      <div className="mt-2.5 pt-2.5 border-t border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between">
-                        <span>Due: {lead.followUpDueDate}</span>
-                        <span className="text-amber-400 flex items-center gap-1 font-medium">
-                          <Sparkles className="w-3 h-3" /> Next Action Ready
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Selected Lead 360 Dossier & AI Actions */}
-              <div className="lg:col-span-7">
-                {selectedLead ? (
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-5">
-                    <div className="flex items-start justify-between border-b border-slate-800 pb-4">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-lg font-bold text-white">{selectedLead.customerName}</h3>
-                          <span className="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded">
-                            {selectedLead.source}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          {selectedLead.mobile} • {selectedLead.city}, {selectedLead.state}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-xs text-slate-400">Budget Estimate</span>
-                        <div className="text-base font-bold text-emerald-400">
-                          ₹{selectedLead.budgetInr.toLocaleString("en-IN")}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* AI Advisory Box */}
-                    <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-amber-400 font-bold text-xs">
-                          <Sparkles className="w-4 h-4" />
-                          <span>Unite Sales AI Advisor</span>
-                        </div>
-                        <span className="text-[10px] text-slate-400">Updated today</span>
-                      </div>
-                      <p className="text-xs text-slate-200 leading-relaxed">
-                        {selectedLead.aiRecommendedNextAction}
-                      </p>
-
-                      <div className="pt-2 flex flex-wrap gap-2">
-                        <button
-                          onClick={() => triggerToast(`Opening WhatsApp with pre-filled brochure message to ${selectedLead.mobile}...`)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-all"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                          Send WhatsApp Follow-up
-                        </button>
-                        <button
-                          onClick={() => {
-                            setQuoteBuilder({
-                              ...quoteBuilder,
-                              customerName: selectedLead.customerName,
-                              customerMobile: selectedLead.mobile,
-                              customerAddress: `${selectedLead.city}, ${selectedLead.state}`,
-                            });
-                            setShowQuoteModal(true);
-                          }}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg transition-all"
-                        >
-                          <FileText className="w-3.5 h-3.5" />
-                          Generate Quotation
-                        </button>
-                        <button
-                          onClick={() => triggerToast(`Scheduled Site Survey with Field Engineer for ${selectedLead.customerName}!`)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg transition-all border border-slate-700"
-                        >
-                          <Calendar className="w-3.5 h-3.5 text-blue-400" />
-                          Schedule Site Survey
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Lead Lifecycle Details */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                      <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
-                        <span className="text-slate-500">Interest</span>
-                        <div className="font-semibold text-white mt-0.5">{selectedLead.systemCapacityInterest}</div>
-                      </div>
-                      <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
-                        <span className="text-slate-500">Current Stage</span>
-                        <div className="font-semibold text-amber-400 mt-0.5">{selectedLead.stage}</div>
-                      </div>
-                      <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
-                        <span className="text-slate-500">Assigned To</span>
-                        <div className="font-semibold text-white mt-0.5">{selectedLead.assignedExecutive}</div>
-                      </div>
-                      <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
-                        <span className="text-slate-500">Created Date</span>
-                        <div className="font-semibold text-slate-300 mt-0.5">{selectedLead.createdDate}</div>
-                      </div>
-                      <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
-                        <span className="text-slate-500">Last Touchpoint</span>
-                        <div className="font-semibold text-slate-300 mt-0.5">{selectedLead.lastContactDate}</div>
-                      </div>
-                      <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
-                        <span className="text-slate-500">Next Action Due</span>
-                        <div className="font-semibold text-emerald-400 mt-0.5">{selectedLead.followUpDueDate}</div>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-12 text-center text-slate-500">
-                    Select a lead to inspect dossier and trigger AI actions.
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ===================== TAB 3: MOBILE QUOTATIONS ===================== */}
-        {activeTab === "quotation" && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-white">Customer Quotations & Dispatches</h2>
-                <p className="text-xs text-slate-400">Pre-approved equipment rates, 18% GST engine, and direct WhatsApp PDF delivery.</p>
-              </div>
-              <button
-                id="partner-tab-new-quote-btn"
-                onClick={() => setShowQuoteModal(true)}
-                className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 shadow-md shadow-amber-500/20 self-start sm:self-auto"
+            {/* Support is handled outside this app, so this links out rather than running an
+                in-app ticket queue nobody is staffed to answer. */}
+            <Card>
+              <CardHeader
+                title="Need help?"
+                subtitle="Unite Solar support desk"
+              />
+              <p className="mt-3 text-[13px] leading-relaxed text-[var(--ink-3)]">
+                Technical, stock or customer issues go to the Unite Solar
+                support desk. Call or message and the relevant team picks it up.
+              </p>
+              <a
+                href={`tel:${SUPPORT_PHONE.replace(/\s+/g, "")}`}
+                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-transparent bg-[var(--navy)] px-3 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[var(--navy-700)]"
               >
-                <Plus className="w-4 h-4" />
-                Create New Quotation
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {quotations.map((quot) => (
-                <div key={quot.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-lg">
-                  <div className="flex items-start justify-between border-b border-slate-800 pb-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs text-amber-400 font-bold">{quot.quotationNumber}</span>
-                        <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded font-semibold">
-                          {quot.status}
-                        </span>
-                      </div>
-                      <h4 className="font-bold text-sm text-white mt-1">{quot.customerName}</h4>
-                      <p className="text-xs text-slate-400">{quot.customerAddress}</p>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-[11px] text-slate-400">System Sizing</span>
-                      <div className="text-base font-bold text-amber-400">{quot.systemCapacityKw} kW</div>
-                    </div>
-                  </div>
-
-                  {/* Pricing Breakdown */}
-                  <div className="space-y-1.5 text-xs bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-                    <div className="flex justify-between text-slate-400">
-                      <span>Equipment & Structure:</span>
-                      <span className="text-slate-200">₹{quot.equipmentCostInr.toLocaleString("en-IN")}</span>
-                    </div>
-                    <div className="flex justify-between text-slate-400">
-                      <span>Installation & Commissioning:</span>
-                      <span className="text-slate-200">₹{quot.installationCostInr.toLocaleString("en-IN")}</span>
-                    </div>
-                    <div className="flex justify-between text-slate-400">
-                      <span>GST (18% Standard):</span>
-                      <span className="text-slate-200">₹{quot.gst18Inr.toLocaleString("en-IN")}</span>
-                    </div>
-                    {quot.pmSuryaGharSubsidyInr > 0 && (
-                      <div className="flex justify-between text-emerald-400 font-medium">
-                        <span>PM Surya Ghar Direct Subsidy:</span>
-                        <span>- ₹{quot.pmSuryaGharSubsidyInr.toLocaleString("en-IN")}</span>
-                      </div>
-                    )}
-                    <div className="pt-2 border-t border-slate-800 flex justify-between font-bold text-sm">
-                      <span className="text-white">Net Customer Payable:</span>
-                      <span className="text-emerald-400">₹{quot.netPayableInr.toLocaleString("en-IN")}</span>
-                    </div>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex items-center gap-2 pt-1">
-                    <button
-                      onClick={() => triggerToast(`PDF Quotation ${quot.quotationNumber} downloaded to device!`)}
-                      className="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all"
-                    >
-                      <Download className="w-3.5 h-3.5 text-amber-400" />
-                      Download PDF
-                    </button>
-                    <button
-                      onClick={() => triggerToast(`Quotation sent to ${quot.customerMobile} via WhatsApp!`)}
-                      className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all shadow-md shadow-emerald-600/20"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      Send to Customer
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ===================== TAB 4: STORE INVENTORY ===================== */}
-        {activeTab === "inventory" && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-white">Store Inventory & Central Requisitions</h2>
-                <p className="text-xs text-slate-400">Local showroom stock, reserved project stock, and 24-hr depot replenishment.</p>
-              </div>
-              <button
-                onClick={() => triggerToast("Stock Requisition created and submitted to Central Jaipur Depot!")}
-                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 shadow-md shadow-blue-600/20 self-start sm:self-auto"
+                <LifeBuoy className="h-4 w-4" aria-hidden="true" />
+                Call {SUPPORT_PHONE}
+              </a>
+              <a
+                href={`https://wa.me/${SUPPORT_WHATSAPP}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--line-strong)] bg-white px-3 py-2 text-[13px] font-medium text-[var(--ink)] transition-colors hover:bg-[var(--surface-2)]"
               >
-                <Plus className="w-4 h-4" />
-                Request Stock Reorder
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-                <span className="text-xs text-slate-400 font-medium">Local Stock Valuation</span>
-                <div className="text-2xl font-bold text-white mt-1">₹{(summary.localStockValuationInr / 100000).toFixed(2)}L</div>
-                <p className="text-[11px] text-emerald-400 mt-1">Certified Tier-1 ALMM stock on premises</p>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-                <span className="text-xs text-slate-400 font-medium">Allocated Project Stock</span>
-                <div className="text-2xl font-bold text-amber-400 mt-1">45 kW</div>
-                <p className="text-[11px] text-slate-400 mt-1">Reserved for 4 active installation sites</p>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-                <span className="text-xs text-slate-400 font-medium">In-Transit from Central Depot</span>
-                <div className="text-2xl font-bold text-blue-400 mt-1">80 Modules</div>
-                <p className="text-[11px] text-blue-400 mt-1">Expected delivery tomorrow 2:00 PM</p>
-              </div>
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
-              <div className="px-5 py-4 border-b border-slate-800 font-bold text-sm text-white">
-                Showroom Working Stock SKU Ledger
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-300">
-                  <thead className="bg-slate-950 text-slate-400 border-b border-slate-800 font-medium">
-                    <tr>
-                      <th className="px-4 py-3">SKU & Item Name</th>
-                      <th className="px-4 py-3">Category</th>
-                      <th className="px-4 py-3">In Store</th>
-                      <th className="px-4 py-3">Reserved</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/60 font-mono">
-                    <tr>
-                      <td className="px-4 py-3 font-sans">
-                        <div className="font-bold text-white">Waaree 550W Mono PERC Bifacial</div>
-                        <div className="text-[10px] text-slate-400 font-mono">SKU-MOD-WAAREE-550W</div>
-                      </td>
-                      <td className="px-4 py-3 font-sans">Solar Panels</td>
-                      <td className="px-4 py-3 font-bold text-emerald-400">24 Nos</td>
-                      <td className="px-4 py-3 text-slate-400">18 Nos</td>
-                      <td className="px-4 py-3 font-sans">
-                        <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-bold">
-                          HEALTHY
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-sans">
-                        <button
-                          onClick={() => triggerToast("Dispatched serial scan trigger...")}
-                          className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded"
-                        >
-                          Scan Serial
-                        </button>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="px-4 py-3 font-sans">
-                        <div className="font-bold text-white">Godrej 5kW 3-Phase Smart Inverter</div>
-                        <div className="text-[10px] text-slate-400 font-mono">SKU-INV-GODREJ-5KW</div>
-                      </td>
-                      <td className="px-4 py-3 font-sans">Inverters</td>
-                      <td className="px-4 py-3 font-bold text-amber-400">2 Nos</td>
-                      <td className="px-4 py-3 text-slate-400">1 No</td>
-                      <td className="px-4 py-3 font-sans">
-                        <span className="text-[10px] bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded font-bold">
-                          LOW STOCK
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-sans">
-                        <button
-                          onClick={() => triggerToast("Reorder PO submitted for 5 units Godrej 5kW!")}
-                          className="px-2 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded"
-                        >
-                          Reorder Now
-                        </button>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="px-4 py-3 font-sans">
-                        <div className="font-bold text-white">Polycab 4 sq.mm 1500V DC Cable</div>
-                        <div className="text-[10px] text-slate-400 font-mono">SKU-CAB-POLY-4SQMM</div>
-                      </td>
-                      <td className="px-4 py-3 font-sans">Cables</td>
-                      <td className="px-4 py-3 font-bold text-emerald-400">3 Drums (1500m)</td>
-                      <td className="px-4 py-3 text-slate-400">1 Drum</td>
-                      <td className="px-4 py-3 font-sans">
-                        <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-bold">
-                          HEALTHY
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-sans">
-                        <button
-                          onClick={() => triggerToast("Material issue slip generated...")}
-                          className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded"
-                        >
-                          Issue Slip
-                        </button>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ===================== TAB 5: PARTNER PERFORMANCE & RANKING ===================== */}
-        {activeTab === "performance" && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-white">Performance Scorecard & Benchmarks</h2>
-                <p className="text-xs text-slate-400">Track monthly sales velocity, conversion efficiency, and 20% Net Profit payouts.</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-400">Current Rank:</span>
-                <span className="px-3 py-1 bg-purple-500/20 text-purple-300 border border-purple-500/40 rounded-full font-bold text-xs flex items-center gap-1">
-                  <Award className="w-3.5 h-3.5" /> #{summary.nationalSalesRank} in Western Region
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Target Achievement Gauge */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                <h3 className="font-bold text-sm text-white">August 2026 Target vs Actual</h3>
-                <div className="space-y-3">
-                  <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-slate-400">Revenue Realized</span>
-                      <span className="font-bold text-white">
-                        ₹{(summary.totalRevenueInr / 100000).toFixed(1)}L / ₹{(summary.monthlyTargetRevenueInr / 100000).toFixed(1)}L
-                      </span>
-                    </div>
-                    <div className="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
-                      <div
-                        className="h-full bg-gradient-to-r from-amber-500 to-emerald-400 rounded-full"
-                        style={{ width: `${Math.min(summary.targetAchievementPct, 100)}%` }}
-                      ></div>
-                    </div>
-                    <div className="text-right text-[11px] text-emerald-400 font-bold mt-1">
-                      {summary.targetAchievementPct}% Achieved (Target Exceeded)
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 text-center pt-2">
-                    <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
-                      <span className="text-[11px] text-slate-400">Leads Captured</span>
-                      <div className="font-bold text-sm text-white mt-0.5">38</div>
-                    </div>
-                    <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
-                      <span className="text-[11px] text-slate-400">Quotes Sent</span>
-                      <div className="font-bold text-sm text-amber-400 mt-0.5">14</div>
-                    </div>
-                    <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
-                      <span className="text-[11px] text-slate-400">Orders Won</span>
-                      <div className="font-bold text-sm text-emerald-400 mt-0.5">9</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* 20% Net Profit Share Statement */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-sm text-white">Accrued 20% Net Profit Payout</h3>
-                  <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded font-bold">
-                    NEFT VERIFIED
-                  </span>
-                </div>
-
-                <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2 text-xs">
-                  <div className="flex justify-between text-slate-400">
-                    <span>Gross EPC Revenue (Excl GST):</span>
-                    <span className="text-slate-200">₹1,05,50,000</span>
-                  </div>
-                  <div className="flex justify-between text-slate-400">
-                    <span>Direct BOM & Installation Cost:</span>
-                    <span className="text-slate-200">- ₹80,60,000</span>
-                  </div>
-                  <div className="flex justify-between font-semibold text-slate-200 pt-1 border-t border-slate-800">
-                    <span>Eligible Net Margin:</span>
-                    <span className="text-white">₹24,90,000</span>
-                  </div>
-                  <div className="flex justify-between font-bold text-sm text-amber-400 pt-2 border-t border-slate-800">
-                    <span>Franchise 20% Share:</span>
-                    <span className="text-emerald-400">₹4,98,000</span>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => triggerToast("Statement PDF exported and sent to registered partner email!")}
-                  className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition-all"
-                >
-                  <Download className="w-3.5 h-3.5 text-amber-400" />
-                  Download Profit Share Tax Statement
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </main>
-
-      {/* ===================== MODAL: ADD NEW LEAD ===================== */}
-      {showAddLeadModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Plus className="w-5 h-5 text-amber-400" />
-                Capture New Solar Lead
-              </h3>
-              <button
-                onClick={() => setShowAddLeadModal(false)}
-                className="text-slate-400 hover:text-white text-lg font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateLead} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block text-slate-400 mb-1">Customer / Enterprise Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={newLeadForm.customerName}
-                  onChange={(e) => setNewLeadForm({ ...newLeadForm, customerName: e.target.value })}
-                  placeholder="e.g. Ramesh Electricals / Dr. Gupta"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-400 mb-1">Mobile Number *</label>
-                  <input
-                    type="tel"
-                    required
-                    value={newLeadForm.mobile}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, mobile: e.target.value })}
-                    placeholder="+91 98290 00000"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-400 mb-1">City / District</label>
-                  <input
-                    type="text"
-                    value={newLeadForm.city}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, city: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-400 mb-1">System Capacity Interest</label>
-                <select
-                  value={newLeadForm.systemCapacityInterest}
-                  onChange={(e) => setNewLeadForm({ ...newLeadForm, systemCapacityInterest: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
-                >
-                  <option value="3 kW Residential (PM Surya Ghar)">3 kW Residential (PM Surya Ghar)</option>
-                  <option value="5 kW On-Grid Residential">5 kW On-Grid Residential</option>
-                  <option value="10 kW Hybrid with Battery">10 kW Hybrid with Battery</option>
-                  <option value="25 kW Commercial Rooftop">25 kW Commercial Rooftop</option>
-                  <option value="50 kW Industrial Shed">50 kW Industrial Shed</option>
-                  <option value="100 kW+ Megawatt EPC">100 kW+ Megawatt EPC</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-slate-400 mb-1">Estimated Budget (₹ INR)</label>
-                <input
-                  type="number"
-                  value={newLeadForm.budgetInr}
-                  onChange={(e) => setNewLeadForm({ ...newLeadForm, budgetInr: Number(e.target.value) })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <div className="pt-3 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddLeadModal(false)}
-                  className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-lg"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg shadow-md shadow-amber-500/20"
-                >
-                  Save & Trigger AI
-                </button>
-              </div>
-            </form>
-          </div>
+                Message on WhatsApp
+              </a>
+            </Card>
+          </aside>
         </div>
-      )}
-
-      {/* ===================== MODAL: GENERATE QUOTATION ===================== */}
-      {showQuoteModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <FileText className="w-5 h-5 text-amber-400" />
-                Mobile Solar Quotation Generator
-              </h3>
-              <button
-                onClick={() => setShowQuoteModal(false)}
-                className="text-slate-400 hover:text-white text-lg font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleGenerateQuotation} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-400 mb-1">Customer Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={quoteBuilder.customerName}
-                    onChange={(e) => setQuoteBuilder({ ...quoteBuilder, customerName: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-400 mb-1">Customer Mobile</label>
-                  <input
-                    type="text"
-                    required
-                    value={quoteBuilder.customerMobile}
-                    onChange={(e) => setQuoteBuilder({ ...quoteBuilder, customerMobile: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-400 mb-1">Site Installation Address</label>
-                <input
-                  type="text"
-                  value={quoteBuilder.customerAddress}
-                  onChange={(e) => setQuoteBuilder({ ...quoteBuilder, customerAddress: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-400 mb-1">System Capacity (kW)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={quoteBuilder.systemCapacityKw}
-                    onChange={(e) => {
-                      const kw = Number(e.target.value);
-                      const panels = Math.ceil((kw * 1000) / 550);
-                      const eqCost = kw * 43000;
-                      const instCost = kw * 6400;
-                      setQuoteBuilder({
-                        ...quoteBuilder,
-                        systemCapacityKw: kw,
-                        panelQty: panels,
-                        equipmentCostInr: eqCost,
-                        installationCostInr: instCost,
-                      });
-                    }}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-400 mb-1">Panel Quantity (550W)</label>
-                  <input
-                    type="number"
-                    value={quoteBuilder.panelQty}
-                    onChange={(e) => setQuoteBuilder({ ...quoteBuilder, panelQty: Number(e.target.value) })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-              </div>
-
-              {/* Automatic Calculations Preview */}
-              <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-1.5 text-xs">
-                <div className="flex justify-between text-slate-400">
-                  <span>Equipment & Structure:</span>
-                  <span className="text-white">₹{quoteBuilder.equipmentCostInr.toLocaleString("en-IN")}</span>
-                </div>
-                <div className="flex justify-between text-slate-400">
-                  <span>Installation & Net-Metering:</span>
-                  <span className="text-white">₹{quoteBuilder.installationCostInr.toLocaleString("en-IN")}</span>
-                </div>
-                <div className="flex justify-between text-slate-400">
-                  <span>18% GST:</span>
-                  <span className="text-white">
-                    ₹{Math.round((quoteBuilder.equipmentCostInr + quoteBuilder.installationCostInr) * 0.18).toLocaleString("en-IN")}
-                  </span>
-                </div>
-                <div className="flex justify-between text-emerald-400 font-semibold">
-                  <span>PM Surya Ghar Subsidy Offset:</span>
-                  <span>
-                    - ₹{(quoteBuilder.systemCapacityKw <= 2 ? 60000 : quoteBuilder.systemCapacityKw >= 3 ? 78000 : 30000).toLocaleString("en-IN")}
-                  </span>
-                </div>
-                <div className="pt-2 border-t border-slate-800 flex justify-between font-bold text-sm">
-                  <span className="text-white">Estimated Net Payable:</span>
-                  <span className="text-amber-400">
-                    ₹{(
-                      Math.round((quoteBuilder.equipmentCostInr + quoteBuilder.installationCostInr) * 1.18) -
-                      (quoteBuilder.systemCapacityKw <= 2 ? 60000 : quoteBuilder.systemCapacityKw >= 3 ? 78000 : 30000)
-                    ).toLocaleString("en-IN")}
-                  </span>
-                </div>
-              </div>
-
-              <div className="pt-2 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowQuoteModal(false)}
-                  className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-lg"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg shadow-md shadow-emerald-600/20 flex items-center justify-center gap-1.5"
-                >
-                  <Send className="w-4 h-4" />
-                  Generate & Send PDF
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      ) : (
+        <PartnerTable
+          tab={tab}
+          rows={rows}
+          listLoading={listLoading}
+          listMeta={listMeta}
+          onPage={setListPage}
+          leadForm={leadForm}
+          setLeadForm={setLeadForm}
+          onAddLead={() => void addLead()}
+          customerForm={customerForm}
+          setCustomerForm={setCustomerForm}
+          onAddCustomer={() => void addCustomer()}
+          stockForm={stockForm}
+          setStockForm={setStockForm}
+          onMoveStock={() => void moveStock()}
+          saving={saving}
+        />
       )}
     </div>
+  );
+};
+
+/** Renders whichever list the active tab selects, with a per-tab column set. */
+const PartnerTable: React.FC<{
+  tab: Tab;
+  rows: Record<string, any[]>;
+  listLoading: boolean;
+  listMeta: { total: number; page: number; pages: number };
+  onPage: (page: number) => void;
+  leadForm: { name: string; phone: string; city: string; state: string };
+  setLeadForm: (next: { name: string; phone: string; city: string; state: string }) => void;
+  onAddLead: () => void;
+  customerForm: { name: string; phone: string; address: string; city: string; state: string };
+  setCustomerForm: (next: {
+    name: string;
+    phone: string;
+    address: string;
+    city: string;
+    state: string;
+  }) => void;
+  onAddCustomer: () => void;
+  stockForm: { productId: string; type: string; quantity: string };
+  setStockForm: (next: { productId: string; type: string; quantity: string }) => void;
+  onMoveStock: () => void;
+  saving: boolean;
+}> = ({
+  tab,
+  rows,
+  listLoading,
+  listMeta,
+  onPage,
+  leadForm,
+  setLeadForm,
+  onAddLead,
+  customerForm,
+  setCustomerForm,
+  onAddCustomer,
+  stockForm,
+  setStockForm,
+  onMoveStock,
+  saving,
+}) => {
+  const key = tab;
+  const data = rows[key] ?? [];
+
+  const EMPTY: Record<
+    string,
+    { icon: any; title: string; description: string }
+  > = {
+    leads: {
+      icon: Users,
+      title: "No leads yet",
+      description: "Leads you capture in the field appear here.",
+    },
+    customers: {
+      icon: Store,
+      title: "No customers yet",
+      description: "Customers you onboard at the store appear here.",
+    },
+    quotations: {
+      icon: FileText,
+      title: "No quotations",
+      description: "Quotations you raise for customers appear here.",
+    },
+    projects: {
+      icon: Wrench,
+      title: "No projects",
+      description: "Installation projects and their profit share appear here.",
+    },
+    stock: {
+      icon: Package,
+      title: "No stock allocated",
+      description: "Inventory allocated to your store appears here.",
+    },
+  };
+
+  const formBar =
+    tab === "leads" ? (
+      <div className="flex flex-wrap gap-2 border-b border-[var(--line)] p-4">
+        <input
+          value={leadForm.name}
+          onChange={(e) => setLeadForm({ ...leadForm, name: e.target.value })}
+          placeholder="Name"
+          className="rounded-[var(--r-sm)] border border-[var(--line-strong)] px-2.5 py-1.5 text-[13px]"
+        />
+        <input
+          value={leadForm.phone}
+          onChange={(e) => setLeadForm({ ...leadForm, phone: e.target.value })}
+          placeholder="Phone"
+          className="rounded-[var(--r-sm)] border border-[var(--line-strong)] px-2.5 py-1.5 text-[13px]"
+        />
+        <input
+          value={leadForm.city}
+          onChange={(e) => setLeadForm({ ...leadForm, city: e.target.value })}
+          placeholder="City"
+          className="rounded-[var(--r-sm)] border border-[var(--line-strong)] px-2.5 py-1.5 text-[13px]"
+        />
+        <Button disabled={saving} onClick={onAddLead}>
+          Add lead
+        </Button>
+      </div>
+    ) : tab === "customers" ? (
+      <div className="flex flex-wrap gap-2 border-b border-[var(--line)] p-4">
+        <input
+          value={customerForm.name}
+          onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
+          placeholder="Name"
+          className="rounded-[var(--r-sm)] border border-[var(--line-strong)] px-2.5 py-1.5 text-[13px]"
+        />
+        <input
+          value={customerForm.phone}
+          onChange={(e) => setCustomerForm({ ...customerForm, phone: e.target.value })}
+          placeholder="Phone"
+          className="rounded-[var(--r-sm)] border border-[var(--line-strong)] px-2.5 py-1.5 text-[13px]"
+        />
+        <input
+          value={customerForm.address}
+          onChange={(e) =>
+            setCustomerForm({ ...customerForm, address: e.target.value })
+          }
+          placeholder="Address"
+          className="rounded-[var(--r-sm)] border border-[var(--line-strong)] px-2.5 py-1.5 text-[13px]"
+        />
+        <input
+          value={customerForm.city}
+          onChange={(e) => setCustomerForm({ ...customerForm, city: e.target.value })}
+          placeholder="City"
+          className="rounded-[var(--r-sm)] border border-[var(--line-strong)] px-2.5 py-1.5 text-[13px]"
+        />
+        <Button disabled={saving} onClick={onAddCustomer}>
+          Add customer
+        </Button>
+      </div>
+    ) : tab === "stock" ? (
+      <div className="flex flex-wrap gap-2 border-b border-[var(--line)] p-4">
+        <input
+          value={stockForm.productId}
+          onChange={(e) => setStockForm({ ...stockForm, productId: e.target.value })}
+          placeholder="Product id"
+          className="rounded-[var(--r-sm)] border border-[var(--line-strong)] px-2.5 py-1.5 text-[13px]"
+        />
+        <select
+          value={stockForm.type}
+          onChange={(e) => setStockForm({ ...stockForm, type: e.target.value })}
+          className="rounded-[var(--r-sm)] border border-[var(--line-strong)] px-2.5 py-1.5 text-[13px]"
+        >
+          <option value="PURCHASE">Stock in</option>
+          <option value="SALE">Stock out</option>
+        </select>
+        <input
+          type="number"
+          min={1}
+          value={stockForm.quantity}
+          onChange={(e) => setStockForm({ ...stockForm, quantity: e.target.value })}
+          className="w-24 rounded-[var(--r-sm)] border border-[var(--line-strong)] px-2.5 py-1.5 text-[13px]"
+        />
+        <Button disabled={saving} onClick={onMoveStock}>
+          Record movement
+        </Button>
+      </div>
+    ) : null;
+
+  if (listLoading) {
+    return (
+      <Card flush>
+        {formBar}
+        <ModuleLoading label="Loading" />
+      </Card>
+    );
+  }
+
+  if (data.length === 0) {
+    const e = EMPTY[key];
+    return (
+      <Card flush>
+        {formBar}
+        <EmptyState
+          icon={e?.icon ?? Inbox}
+          title={e?.title ?? "Nothing here"}
+          description={e?.description ?? ""}
+        />
+      </Card>
+    );
+  }
+
+  const columns: Record<
+    string,
+    Array<[string, (r: any) => React.ReactNode]>
+  > = {
+    customers: [
+      [
+        "Customer",
+        (r) => <span className="font-medium text-[var(--ink)]">{r.name}</span>,
+      ],
+      ["Phone", (r) => r.phone],
+      ["City", (r) => r.city],
+      ["Type", (r) => r.customerType ?? "—"],
+    ],
+    leads: [
+      [
+        "Lead",
+        (r) => <span className="font-medium text-[var(--ink)]">{r.name}</span>,
+      ],
+      ["Phone", (r) => r.phone],
+      ["City", (r) => r.city],
+      ["Score", (r) => <span className="tabular">{r.potentialScore}</span>],
+      [
+        "Status",
+        (r) => (
+          <StatusPill tone={toneForStatus(r.status)}>{r.status}</StatusPill>
+        ),
+      ],
+    ],
+    quotations: [
+      [
+        "Quotation",
+        (r) => (
+          <span className="font-mono text-[12.5px]">{r.quotationNumber}</span>
+        ),
+      ],
+      ["Customer", (r) => r.customer?.name ?? "—"],
+      [
+        "Amount",
+        (r) => (
+          <span className="tabular">{inr(Number(r.totalAmount) || 0)}</span>
+        ),
+      ],
+      [
+        "Status",
+        (r) => (
+          <StatusPill tone={toneForStatus(r.status)}>{r.status}</StatusPill>
+        ),
+      ],
+    ],
+    projects: [
+      [
+        "Project",
+        (r) => (
+          <span className="font-mono text-[12.5px]">{r.serviceNumber}</span>
+        ),
+      ],
+      ["Customer", (r) => r.customer?.name ?? "—"],
+      [
+        "Value",
+        (r) => (
+          <span className="tabular">{inr(Number(r.serviceValue) || 0)}</span>
+        ),
+      ],
+      [
+        "Your share",
+        (r) => (
+          <span className="tabular font-medium text-[var(--navy)]">
+            {inr(Number(r.franchiseProfitShare) || 0)}
+          </span>
+        ),
+      ],
+      [
+        "Status",
+        (r) => (
+          <StatusPill tone={toneForStatus(r.status)}>{r.status}</StatusPill>
+        ),
+      ],
+    ],
+    stock: [
+      [
+        "Product",
+        (r) => (
+          <span className="font-medium text-[var(--ink)]">
+            {r.product?.name ?? "—"}
+          </span>
+        ),
+      ],
+      [
+        "SKU",
+        (r) => (
+          <span className="font-mono text-[12.5px]">
+            {r.product?.sku ?? "—"}
+          </span>
+        ),
+      ],
+      ["On hand", (r) => <span className="tabular">{r.quantity}</span>],
+      [
+        "Available",
+        (r) => (
+          <span className="tabular font-medium">{r.availableQuantity}</span>
+        ),
+      ],
+    ],
+    tickets: [
+      [
+        "Ticket",
+        (r) => (
+          <span className="font-mono text-[12.5px]">{r.ticketNumber}</span>
+        ),
+      ],
+      [
+        "Subject",
+        (r) => <span className="text-[var(--ink)]">{r.subject}</span>,
+      ],
+      ["Priority", (r) => r.priority],
+      [
+        "Status",
+        (r) => (
+          <StatusPill tone={toneForStatus(r.status)}>{r.status}</StatusPill>
+        ),
+      ],
+    ],
+  };
+
+  const cols = columns[key] ?? [];
+
+  return (
+    <Card flush>
+      {formBar}
+      <div className="scroll-slim overflow-x-auto">
+        <table className="w-full min-w-[640px] border-collapse text-left">
+          <thead>
+            <tr className="border-b border-[var(--line)]">
+              {cols.map(([label]) => (
+                <th
+                  key={label}
+                  className="whitespace-nowrap px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-3)]"
+                >
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((row, i) => (
+              <tr
+                key={row.id ?? i}
+                className="border-b border-[var(--line)] last:border-0 hover:bg-[var(--surface-2)]"
+              >
+                {cols.map(([label, render]) => (
+                  <td
+                    key={label}
+                    className="px-4 py-2.5 text-[13px] text-[var(--ink-2)]"
+                  >
+                    {render(row)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Pager
+        page={listMeta.page}
+        pages={listMeta.pages}
+        total={listMeta.total}
+        onPage={onPage}
+      />
+    </Card>
   );
 };

@@ -118,6 +118,8 @@ export interface FranchiseTerritoryInfo {
   preferredTerritoryArea: string;
   nearbyTowns: string;
   existingUniteFranchiseKnown: boolean;
+  /** Available territory chosen on the public form; used at activation. */
+  territoryId?: string;
 }
 
 export interface SalesAssessment {

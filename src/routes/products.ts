@@ -1,118 +1,288 @@
 import { Router, Response } from "express";
-import { db } from "../services/store.js";
+import { getSupabase, toApiError } from "../lib/supabase.js";
+import { camelize, pickSnake } from "../lib/caseMap.js";
+import {
+  listRows,
+  listAll,
+  findByIdOrKey,
+  insertRow,
+  notFound,
+  validationError
+} from "../lib/query.js";
 import { authenticateJWT, requireRoles, AuthenticatedRequest } from "../middleware/auth.js";
+import { audit } from "../lib/audit.js";
 
 const router = Router();
 
-// GET /api/categories
-router.get("/categories", (_req, res) => {
-  res.json({ success: true, count: db.productCategories.length, data: db.productCategories });
+// GET /api/categories — public
+router.get("/categories", async (_req, res, next) => {
+  try {
+    const data = await listAll("product_categories", "display_order");
+    res.json({ success: true, count: data.length, data });
+  } catch (err) {
+    next(err);
+  }
 });
 
-// GET /api/brands
-router.get("/brands", (_req, res) => {
-  res.json({ success: true, count: db.partnerBrands.length, data: db.partnerBrands });
+// GET /api/brands — public
+router.get("/brands", async (_req, res, next) => {
+  try {
+    const data = await listAll("partner_brands", "display_order");
+    res.json({ success: true, count: data.length, data });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // POST /api/brands
-router.post("/brands", authenticateJWT, requireRoles("SUPER_ADMIN", "ADMIN"), (req: AuthenticatedRequest, res: Response) => {
-  const { name, logo, category, description, territories, commercialTerms } = req.body;
-  if (!name || !logo) {
-    return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Brand name and logo URL required" } });
+router.post(
+  "/brands",
+  authenticateJWT,
+  requireRoles("SUPER_ADMIN", "ADMIN"),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const body = req.body ?? {};
+      if (!body.name) throw validationError("Brand name is required");
+
+      const supabase = getSupabase();
+
+      // display_order used to be derived from array length; take the current max so
+      // deleting a brand cannot cause two brands to share a position.
+      const { data: last, error: lastError } = await supabase
+        .from("partner_brands")
+        .select("display_order")
+        .order("display_order", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (lastError) throw toApiError(lastError);
+
+      const brand = await insertRow("partner_brands", {
+        name: body.name,
+        logo: body.logo || null,
+        category: body.category || "Solar Solutions",
+        description: body.description || null,
+        active: true,
+        territories: body.territories || "Pan-India",
+        commercial_terms: body.commercialTerms || "6–10% margin",
+        display_order: (last?.display_order ?? 0) + 1
+      });
+
+      audit(req, {
+        action: "BRAND_CREATED",
+        entityType: "partner_brands",
+        entityId: (brand as any).id,
+        details: { name: body.name }
+      });
+
+      res.status(201).json({
+        success: true,
+        data: brand,
+        message: "Partner brand added successfully"
+      });
+    } catch (err) {
+      next(err);
+    }
   }
+);
 
-  const brand = {
-    id: `brd-${Date.now()}`,
-    name,
-    logo,
-    category: category || "Solar Solutions",
-    description: description || null,
-    active: true,
-    territories: territories || "Pan-India",
-    commercialTerms: commercialTerms || "6–10% margin",
-    displayOrder: db.partnerBrands.length + 1,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  };
+// DELETE /api/brands/:id
+router.delete(
+  "/brands/:id",
+  authenticateJWT,
+  requireRoles("SUPER_ADMIN", "ADMIN"),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const existing = await findByIdOrKey<any>("partner_brands", req.params.id);
+      if (!existing) throw notFound("Brand");
 
-  db.partnerBrands.push(brand);
-  res.status(201).json({ success: true, data: brand, message: "Partner brand added" });
-});
+      const { error } = await getSupabase()
+        .from("partner_brands")
+        .delete()
+        .eq("id", existing.id);
+      if (error) throw toApiError(error);
 
-// GET /api/products
-router.get("/products", (req, res) => {
-  const { categoryId, brandId, search, activeOnly } = req.query;
+      audit(req, {
+        action: "BRAND_DELETED",
+        entityType: "partner_brands",
+        entityId: existing.id,
+        details: { name: existing.name }
+      });
 
-  let list = [...db.products];
-
-  if (activeOnly === "true") {
-    list = list.filter((p) => p.active);
+      res.json({ success: true, message: "Partner brand removed" });
+    } catch (err) {
+      next(err);
+    }
   }
+);
 
-  if (categoryId) {
-    list = list.filter((p) => p.categoryId === categoryId);
+// GET /api/products — public
+router.get("/products", async (req, res, next) => {
+  try {
+    const { categoryId, brandId, search, activeOnly, page, limit } = req.query;
+
+    const result = await listRows("products", {
+      filters: {
+        category_id: categoryId,
+        brand_id: brandId,
+        ...(activeOnly === "true" || activeOnly === "1" ? { active: true } : {})
+      },
+      searchColumns: ["name", "sku", "specifications"],
+      searchTerm: search,
+      orderBy: "created_at",
+      page,
+      limit
+    });
+
+    res.json({
+      success: true,
+      count: result.data.length,
+      data: result.data,
+      meta: result.meta
+    });
+  } catch (err) {
+    next(err);
   }
-
-  if (brandId) {
-    list = list.filter((p) => p.brandId === brandId);
-  }
-
-  if (search) {
-    const q = String(search).toLowerCase();
-    list = list.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.specifications?.toLowerCase().includes(q));
-  }
-
-  res.json({ success: true, count: list.length, products: list, data: list });
 });
 
 // POST /api/products
-router.post("/products", authenticateJWT, requireRoles("SUPER_ADMIN", "ADMIN", "STOCK_MANAGER"), (req: AuthenticatedRequest, res: Response) => {
-  const { sku, name, categoryId, brandId, mrp, sellingPrice, purchasePrice, marginMin, marginMax, specifications, warrantyYears, imageUrl, featured } = req.body;
+router.post(
+  "/products",
+  authenticateJWT,
+  requireRoles("SUPER_ADMIN", "ADMIN", "STOCK_MANAGER"),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const body = req.body ?? {};
+      const { sku, name, mrp, sellingPrice } = body;
 
-  if (!sku || !name || !mrp || !sellingPrice) {
-    return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "SKU, name, MRP and dealer selling price required" } });
+      if (!sku || !name || mrp === undefined || sellingPrice === undefined) {
+        throw validationError("SKU, name, MRP and selling price are required");
+      }
+
+      const selling = Number.parseFloat(String(sellingPrice));
+      if (!Number.isFinite(selling)) throw validationError("Selling price must be a number");
+
+      const product = await insertRow("products", {
+        sku,
+        name,
+        category_id: body.categoryId || null,
+        brand_id: body.brandId || null,
+        mrp: Number.parseFloat(String(mrp)) || 0,
+        selling_price: selling,
+        purchase_price:
+          body.purchasePrice !== undefined
+            ? Number.parseFloat(String(body.purchasePrice))
+            : selling * 0.9,
+        margin_min: body.marginMin !== undefined ? Number.parseFloat(String(body.marginMin)) : 6,
+        margin_max: body.marginMax !== undefined ? Number.parseFloat(String(body.marginMax)) : 10,
+        specifications: body.specifications || null,
+        warranty_years: Number.parseInt(String(body.warrantyYears ?? "5"), 10) || 5,
+        image_url: body.imageUrl || null,
+        active: true,
+        in_stock: true,
+        featured: Boolean(body.featured)
+      });
+
+      audit(req, {
+        action: "PRODUCT_CREATED",
+        entityType: "products",
+        entityId: (product as any).id,
+        details: { sku, name }
+      });
+
+      res.status(201).json({
+        success: true,
+        data: product,
+        message: "Product added to catalogue"
+      });
+    } catch (err) {
+      next(err);
+    }
   }
-
-  const newProduct = {
-    id: `prod-${Date.now()}`,
-    sku,
-    name,
-    categoryId: categoryId || "cat-1",
-    brandId: brandId || null,
-    mrp: parseFloat(mrp),
-    sellingPrice: parseFloat(sellingPrice),
-    purchasePrice: purchasePrice ? parseFloat(purchasePrice) : parseFloat(sellingPrice) * 0.9,
-    marginMin: marginMin ? parseFloat(marginMin) : 6,
-    marginMax: marginMax ? parseFloat(marginMax) : 10,
-    active: true,
-    specifications: specifications || "",
-    warrantyYears: warrantyYears ? parseInt(String(warrantyYears), 10) : 5,
-    imageUrl: imageUrl || "https://images.unsplash.com/photo-1508514177221-188b1cf16e9d?w=500&auto=format&fit=crop&q=80",
-    inStock: true,
-    featured: Boolean(featured),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  };
-
-  db.products.unshift(newProduct);
-  res.status(201).json({ success: true, product: newProduct, data: newProduct, message: "Product added to catalogue" });
-});
+);
 
 // PUT /api/products/:id
-router.put("/products/:id", authenticateJWT, requireRoles("SUPER_ADMIN", "ADMIN", "STOCK_MANAGER"), (req: AuthenticatedRequest, res: Response) => {
-  const index = db.products.findIndex((p) => p.id === req.params.id || p.sku === req.params.id);
-  if (index === -1) {
-    return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Product not found" } });
-  }
+router.put(
+  "/products/:id",
+  authenticateJWT,
+  requireRoles("SUPER_ADMIN", "ADMIN", "STOCK_MANAGER"),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const existing = await findByIdOrKey<any>("products", req.params.id, "sku");
+      if (!existing) throw notFound("Product");
 
-  db.products[index] = { ...db.products[index], ...req.body, updatedAt: new Date().toISOString() };
-  res.json({ success: true, product: db.products[index], data: db.products[index], message: "Product updated" });
-});
+      // Only catalogue fields are writable; id/created_at cannot be overwritten by
+      // spreading the whole request body the way the previous version did.
+      const updates = pickSnake(req.body ?? {}, [
+        "sku",
+        "name",
+        "categoryId",
+        "brandId",
+        "mrp",
+        "sellingPrice",
+        "purchasePrice",
+        "marginMin",
+        "marginMax",
+        "specifications",
+        "warrantyYears",
+        "imageUrl",
+        "active",
+        "inStock",
+        "featured"
+      ]);
+
+      if (Object.keys(updates).length === 0) {
+        throw validationError("No editable fields supplied");
+      }
+
+      const { data, error } = await getSupabase()
+        .from("products")
+        .update(updates)
+        .eq("id", existing.id)
+        .select()
+        .single();
+
+      if (error) throw toApiError(error);
+
+      audit(req, {
+        action: "PRODUCT_UPDATED",
+        entityType: "products",
+        entityId: existing.id,
+        details: { sku: existing.sku, fields: Object.keys(updates) }
+      });
+
+      res.json({ success: true, data: camelize(data), message: "Product updated" });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // DELETE /api/products/:id
-router.delete("/products/:id", authenticateJWT, requireRoles("SUPER_ADMIN", "ADMIN"), (req: AuthenticatedRequest, res: Response) => {
-  db.products = db.products.filter((p) => p.id !== req.params.id && p.sku !== req.params.id);
-  res.json({ success: true, message: "Product deleted" });
-});
+router.delete(
+  "/products/:id",
+  authenticateJWT,
+  requireRoles("SUPER_ADMIN", "ADMIN"),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const existing = await findByIdOrKey<any>("products", req.params.id, "sku");
+      if (!existing) throw notFound("Product");
+
+      const { error } = await getSupabase().from("products").delete().eq("id", existing.id);
+      if (error) throw toApiError(error);
+
+      audit(req, {
+        action: "PRODUCT_DELETED",
+        entityType: "products",
+        entityId: existing.id,
+        details: { sku: existing.sku, name: existing.name }
+      });
+
+      res.json({ success: true, message: "Product removed from catalogue" });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 export default router;

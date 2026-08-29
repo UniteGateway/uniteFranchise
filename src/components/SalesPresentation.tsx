@@ -93,16 +93,16 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
       <div className="container mx-auto max-w-5xl">
         
         {/* Pitch Deck Navigation Header */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6 bg-white p-4 rounded-lg border border-slate-200 shadow-sm">
           <div className="flex items-center gap-3 overflow-x-auto w-full sm:w-auto pb-2 sm:pb-0">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1 shrink-0">
+            <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-widest px-1 shrink-0">
               Presentation Deck:
             </span>
             <button
               onClick={() => setActiveSlide(1)}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
                 activeSlide === 1
-                  ? "bg-emerald-600 text-white shadow-lg shadow-emerald-200"
+                  ? "bg-emerald-600 text-white shadow-sm shadow-emerald-200"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
@@ -113,7 +113,7 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
               onClick={() => setActiveSlide(2)}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
                 activeSlide === 2
-                  ? "bg-emerald-600 text-white shadow-lg shadow-emerald-200"
+                  ? "bg-emerald-600 text-white shadow-sm shadow-emerald-200"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
@@ -124,7 +124,7 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
               onClick={() => setActiveSlide(3)}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
                 activeSlide === 3
-                  ? "bg-emerald-600 text-white shadow-lg shadow-emerald-200"
+                  ? "bg-emerald-600 text-white shadow-sm shadow-emerald-200"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
@@ -162,7 +162,7 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
-              <span className="text-xs font-bold text-slate-500">{activeSlide} / 3</span>
+              <span className="text-xs font-bold text-[var(--ink-3)]">{activeSlide} / 3</span>
               <button
                 onClick={() => setActiveSlide((prev) => Math.min(3, prev + 1))}
                 disabled={activeSlide === 3}
@@ -176,10 +176,10 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
 
         {/* FIELD SALES SCRIPT & GUIDANCE PANEL (PHASE 2 REAL-WORLD PILOT) */}
         {showSalesScript && salesGuidance && (
-          <div className="mb-6 bg-gradient-to-r from-amber-50 to-orange-50 rounded-3xl p-5 border border-amber-200 shadow-sm space-y-3 animate-in fade-in duration-200">
+          <div className="mb-6 rounded-xl p-5 border border-amber-200 shadow-sm space-y-3 animate-in fade-in duration-200 bg-[var(--surface-2)]">
             <div className="flex items-center justify-between border-b border-amber-200/60 pb-2">
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-md bg-amber-600 text-white font-black text-[10px] uppercase tracking-wider">
+                <span className="px-2.5 py-0.5 rounded-md bg-[var(--warn-weak)] text-[var(--warn)] font-semibold text-[10px] uppercase tracking-wider">
                   FIELD SALES SCRIPT & GUIDANCE
                 </span>
                 <span className="text-xs font-bold text-amber-950">{salesGuidance.title}</span>
@@ -188,23 +188,23 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              <div className="bg-white/80 p-3 rounded-2xl border border-amber-200/60 space-y-1">
-                <span className="text-[10px] font-black uppercase text-amber-800 tracking-wider block">1. What to Show</span>
+              <div className="bg-white/80 p-3 rounded-lg border border-amber-200/60 space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-amber-800 tracking-wider block">1. What to Show</span>
                 <p className="text-slate-700 font-medium leading-relaxed">{salesGuidance.whatToShow}</p>
               </div>
 
-              <div className="bg-white/80 p-3 rounded-2xl border border-amber-200/60 space-y-1">
-                <span className="text-[10px] font-black uppercase text-amber-800 tracking-wider block">2. What to Say</span>
+              <div className="bg-white/80 p-3 rounded-lg border border-amber-200/60 space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-amber-800 tracking-wider block">2. What to Say</span>
                 <p className="text-slate-800 font-bold italic leading-relaxed">{salesGuidance.whatToSay}</p>
               </div>
 
-              <div className="bg-white/80 p-3 rounded-2xl border border-amber-200/60 space-y-1">
-                <span className="text-[10px] font-black uppercase text-amber-800 tracking-wider block">3. Key Customer Question</span>
+              <div className="bg-white/80 p-3 rounded-lg border border-amber-200/60 space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-amber-800 tracking-wider block">3. Key Customer Question</span>
                 <p className="text-slate-700 font-medium leading-relaxed">{salesGuidance.keyQuestion}</p>
               </div>
 
-              <div className="bg-white/80 p-3 rounded-2xl border border-amber-200/60 space-y-1">
-                <span className="text-[10px] font-black uppercase text-amber-800 tracking-wider block">4. Recommended Next Action</span>
+              <div className="bg-white/80 p-3 rounded-lg border border-amber-200/60 space-y-1">
+                <span className="text-[10px] font-semibold uppercase text-amber-800 tracking-wider block">4. Recommended Next Action</span>
                 <p className="text-emerald-800 font-bold leading-relaxed">{salesGuidance.recommendedAction}</p>
               </div>
             </div>
@@ -218,15 +218,15 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
 
         {/* SLIDE 01: THE OPPORTUNITY */}
         {activeSlide === 1 && (
-          <div className="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xl space-y-8 animate-in fade-in duration-300">
+          <div className="bg-white rounded-xl p-6 sm:p-10 border border-slate-200 shadow-sm space-y-8 animate-in fade-in duration-300">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-2xl bg-orange-100 text-[#FF5D00] font-black flex items-center justify-center text-lg">
+                <span className="w-10 h-10 rounded-lg bg-orange-50 text-[var(--warn)] font-semibold flex items-center justify-center text-lg">
                   01
                 </span>
                 <div>
-                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900">The Opportunity</h2>
-                  <p className="text-xs text-slate-500 font-medium">Solar is the Largest Business Transformation in Local Markets</p>
+                  <h2 className="text-2xl sm:text-3xl font-semibold text-slate-900">The Opportunity</h2>
+                  <p className="text-xs text-[var(--ink-3)] font-medium">Solar is the Largest Business Transformation in Local Markets</p>
                 </div>
               </div>
               <span className="bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1 rounded-full border border-emerald-200">
@@ -244,55 +244,55 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
                 </p>
 
                 <div className="space-y-3 pt-2">
-                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 flex items-start gap-3">
+                  <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200/80 flex items-start gap-3">
                     <div className="p-2 bg-emerald-100 text-emerald-700 rounded-xl mt-0.5">
                       <Home className="w-4 h-4" />
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-900 text-sm">Residential Rooftop Solar</h4>
-                      <p className="text-xs text-slate-500">3kW to 10kW systems supported by up to ₹78,000 Govt subsidy.</p>
+                      <p className="text-xs text-[var(--ink-3)]">3kW to 10kW systems supported by up to ₹78,000 Govt subsidy.</p>
                     </div>
                   </div>
 
-                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 flex items-start gap-3">
+                  <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200/80 flex items-start gap-3">
                     <div className="p-2 bg-orange-100 text-orange-700 rounded-xl mt-0.5">
                       <Factory className="w-4 h-4" />
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-900 text-sm">Commercial & Industrial (C&I)</h4>
-                      <p className="text-xs text-slate-500">20kW to 500kW rooftop projects for factories, hotels & schools.</p>
+                      <p className="text-xs text-[var(--ink-3)]">20kW to 500kW rooftop projects for factories, hotels & schools.</p>
                     </div>
                   </div>
 
-                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 flex items-start gap-3">
+                  <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200/80 flex items-start gap-3">
                     <div className="p-2 bg-teal-100 text-teal-700 rounded-xl mt-0.5">
                       <Zap className="w-4 h-4" />
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-900 text-sm">Solar Water Pumps & Storage</h4>
-                      <p className="text-xs text-slate-500">Agricultural solar pumps & Lithium BESS battery storage energy backup.</p>
+                      <p className="text-xs text-[var(--ink-3)]">Agricultural solar pumps & Lithium BESS battery storage energy backup.</p>
                     </div>
                   </div>
                 </div>
               </div>
 
               {/* Visual Card Side */}
-              <div className="bg-gradient-to-br from-emerald-900 to-slate-900 rounded-3xl p-6 text-white space-y-6 relative overflow-hidden shadow-2xl">
+              <div className="rounded-xl p-6 text-white space-y-6 relative overflow-hidden shadow-sm bg-[var(--navy)]">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-orange-500/20 rounded-full blur-2xl"></div>
 
                 <div className="inline-flex items-center gap-2 bg-white/10 px-3 py-1 rounded-full text-xs font-semibold">
-                  <Sun className="w-4 h-4 text-orange-400" />
+                  <Sun className="w-4 h-4 text-[var(--on-dark-amber)]" />
                   <span>Rapid Growth Market</span>
                 </div>
 
                 <div className="space-y-2">
                   <span className="text-xs text-slate-300 uppercase tracking-wider font-bold">Estimated Local Market Demand</span>
-                  <div className="text-4xl font-black text-emerald-400">₹2 – 5 Crores+</div>
+                  <div className="text-4xl font-semibold text-[var(--on-dark-accent)]">₹2 – 5 Crores+</div>
                   <p className="text-xs text-slate-300">Annual solar project volume in an average tier-2 or tier-3 district.</p>
                 </div>
 
-                <div className="p-4 bg-white/10 rounded-2xl border border-white/15 space-y-2">
-                  <span className="text-xs font-bold text-orange-300 uppercase">Why Local Dealers Win:</span>
+                <div className="p-4 bg-white/10 rounded-lg border border-white/15 space-y-2">
+                  <span className="text-xs font-bold text-[var(--on-dark-amber)] uppercase">Why Local Dealers Win:</span>
                   <p className="text-xs text-slate-200 leading-relaxed">
                     Local customers prefer buying solar from a trusted nearby store with a physical presence rather than an unverified online vendor.
                   </p>
@@ -309,7 +309,7 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
 
                   <button
                     onClick={() => onSelectView("apply")}
-                    className="w-full py-3.5 bg-[#FF5D00] hover:bg-orange-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-lg shadow-orange-500/20"
+                    className="w-full py-3.5 bg-[var(--cta)] hover:bg-orange-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-sm shadow-orange-500/20"
                   >
                     <Sparkles className="w-4 h-4" />
                     <span>I'M INTERESTED</span>
@@ -322,15 +322,15 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
 
         {/* SLIDE 02: BECOME A UNITE SOLAR FRANCHISE PARTNER */}
         {activeSlide === 2 && (
-          <div className="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xl space-y-8 animate-in fade-in duration-300">
+          <div className="bg-white rounded-xl p-6 sm:p-10 border border-slate-200 shadow-sm space-y-8 animate-in fade-in duration-300">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 font-black flex items-center justify-center text-lg">
+                <span className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-700 font-semibold flex items-center justify-center text-lg">
                   02
                 </span>
                 <div>
-                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900">Become a Partner</h2>
-                  <p className="text-xs text-slate-500 font-medium">Build Your Local Solar Business with Established Technology & Brand Ecosystem</p>
+                  <h2 className="text-2xl sm:text-3xl font-semibold text-slate-900">Become a Partner</h2>
+                  <p className="text-xs text-[var(--ink-3)] font-medium">Build Your Local Solar Business with Established Technology & Brand Ecosystem</p>
                 </div>
               </div>
               <span className="bg-orange-50 text-orange-700 text-xs font-bold px-3 py-1 rounded-full border border-orange-200">
@@ -340,19 +340,19 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
 
             {/* Dual Revenue Model Highlight Banner */}
             <div className="grid sm:grid-cols-2 gap-4">
-              <div className="p-5 bg-emerald-700 rounded-2xl text-white shadow-lg shadow-emerald-100 relative overflow-hidden">
+              <div className="p-5 bg-emerald-700 rounded-lg text-white shadow-sm shadow-emerald-100 relative overflow-hidden">
                 <div className="absolute -right-4 -bottom-4 w-20 h-20 bg-white opacity-10 rounded-full"></div>
                 <p className="text-[10px] font-bold uppercase tracking-widest opacity-80 mb-1">Unit Store Franchise (₹5 Lakhs Fee)</p>
-                <h3 className="text-xl font-black mb-1">20% Net Profit Share</h3>
+                <h3 className="text-xl font-semibold mb-1">20% Net Profit Share</h3>
                 <p className="text-xs opacity-90 font-medium">Earn 20% Net Profit Share on eligible services + 6–10% product margin range.</p>
               </div>
 
-              <div className="p-5 bg-gradient-to-br from-slate-900 to-emerald-950 rounded-2xl text-white shadow-lg shadow-slate-200 border-2 border-orange-500 relative overflow-hidden">
-                <div className="absolute top-0 right-0 bg-[#FF5D00] text-white text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-bl-xl">
+              <div className="p-5 rounded-lg text-white shadow-sm shadow-slate-200 border-2 border-orange-500 relative overflow-hidden bg-[var(--navy)]">
+                <div className="absolute top-0 right-0 bg-[var(--cta)] text-white text-[9px] font-semibold uppercase tracking-widest px-3 py-1 rounded-bl-xl">
                   MASTER RIGHTS
                 </div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-orange-400 mb-1">District Master Rights (₹10 Lakhs Fee)</p>
-                <h3 className="text-xl font-black mb-1">25% Profit + 50% Bill Savings</h3>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--on-dark-amber)] mb-1">District Master Rights (₹10 Lakhs Fee)</p>
+                <h3 className="text-xl font-semibold mb-1">25% Profit + 50% Bill Savings</h3>
                 <p className="text-xs text-slate-300 font-medium leading-relaxed">
                   25% Net Profit Share, 50% Power Bill Share, Company Leads Revenue Shared + 12.5% Inter-Territorial Business.
                 </p>
@@ -361,7 +361,7 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
 
             <div className="grid md:grid-cols-3 gap-6">
               
-              <div className="p-6 bg-slate-50 rounded-2xl border border-slate-200 space-y-3 hover:border-emerald-500 transition">
+              <div className="p-6 bg-slate-50 rounded-lg border border-slate-200 space-y-3 hover:border-emerald-500 transition">
                 <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
                   <Cpu className="w-6 h-6" />
                 </div>
@@ -371,7 +371,7 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
                 </p>
               </div>
 
-              <div className="p-6 bg-slate-50 rounded-2xl border border-slate-200 space-y-3 hover:border-emerald-500 transition">
+              <div className="p-6 bg-slate-50 rounded-lg border border-slate-200 space-y-3 hover:border-emerald-500 transition">
                 <div className="w-12 h-12 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center font-bold">
                   <Wrench className="w-6 h-6" />
                 </div>
@@ -381,7 +381,7 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
                 </p>
               </div>
 
-              <div className="p-6 bg-slate-50 rounded-2xl border border-slate-200 space-y-3 hover:border-emerald-500 transition">
+              <div className="p-6 bg-slate-50 rounded-lg border border-slate-200 space-y-3 hover:border-emerald-500 transition">
                 <div className="w-12 h-12 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold">
                   <Award className="w-6 h-6" />
                 </div>
@@ -400,9 +400,9 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
             </div>
 
             {/* Core Value Summary Bar */}
-            <div className="bg-emerald-900 text-white p-6 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="bg-emerald-900 text-white p-6 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
               <div>
-                <p className="font-bold text-base text-emerald-300">
+                <p className="font-bold text-base text-white">
                   You manage local customer relationships & sales;
                 </p>
                 <p className="text-xs text-slate-200 mt-0.5">
@@ -419,7 +419,7 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
                 </button>
                 <button
                   onClick={() => onSelectView("apply")}
-                  className="bg-[#FF5D00] hover:bg-orange-600 text-white px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-orange-500/20"
+                  className="bg-[var(--cta)] hover:bg-orange-600 text-white px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-sm shadow-orange-500/20"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>I'M INTERESTED</span>
@@ -431,15 +431,15 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
 
         {/* SLIDE 03: WHO CAN BECOME A PARTNER? */}
         {activeSlide === 3 && (
-          <div className="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xl space-y-8 animate-in fade-in duration-300">
+          <div className="bg-white rounded-xl p-6 sm:p-10 border border-slate-200 shadow-sm space-y-8 animate-in fade-in duration-300">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-2xl bg-teal-100 text-teal-700 font-black flex items-center justify-center text-lg">
+                <span className="w-10 h-10 rounded-lg bg-teal-100 text-teal-700 font-semibold flex items-center justify-center text-lg">
                   03
                 </span>
                 <div>
-                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900">Who Can Become a Partner?</h2>
-                  <p className="text-xs text-slate-500 font-medium">Existing Shop Owners & Dealers are Preferred Partners</p>
+                  <h2 className="text-2xl sm:text-3xl font-semibold text-slate-900">Who Can Become a Partner?</h2>
+                  <p className="text-xs text-[var(--ink-3)] font-medium">Existing Shop Owners & Dealers are Preferred Partners</p>
                 </div>
               </div>
               <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">
@@ -457,7 +457,7 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
                 <div
                   key={idx}
                   onClick={() => handleCategoryClick(cat.name)}
-                  className="group p-4 bg-slate-50 hover:bg-emerald-50/80 rounded-2xl border border-slate-200/80 hover:border-emerald-500/80 transition-all cursor-pointer flex flex-col justify-between space-y-3"
+                  className="group p-4 bg-slate-50 hover:bg-emerald-50/80 rounded-lg border border-slate-200/80 hover:border-emerald-500/80 transition-all cursor-pointer flex flex-col justify-between space-y-3"
                 >
                   <div className="flex items-start justify-between">
                     <span className="text-2xl p-2 bg-white rounded-xl shadow-xs border border-slate-200/60">
@@ -472,7 +472,7 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
                     <h3 className="font-bold text-slate-900 text-sm group-hover:text-emerald-800 transition">
                       {cat.name}
                     </h3>
-                    <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
+                    <p className="text-[11px] text-[var(--ink-3)] mt-1 line-clamp-2">
                       {cat.desc}
                     </p>
                   </div>
@@ -487,7 +487,7 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
 
             {/* CTA Section */}
             <div className="pt-6 border-t border-slate-100 text-center space-y-4">
-              <div className="inline-flex items-center gap-2 text-xs text-slate-500 font-medium bg-slate-100 px-4 py-1.5 rounded-full">
+              <div className="inline-flex items-center gap-2 text-xs text-[var(--ink-3)] font-medium bg-slate-100 px-4 py-1.5 rounded-full">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 <span>Existing business owners preferred • New entrepreneurs also welcome</span>
               </div>
@@ -495,7 +495,7 @@ export const SalesPresentation: React.FC<SalesPresentationProps> = ({
               <div>
                 <button
                   onClick={() => onSelectView("apply")}
-                  className="bg-[#FF5D00] hover:bg-orange-600 text-white px-8 py-4 rounded-2xl font-bold text-sm uppercase tracking-wider shadow-lg shadow-orange-500/20 hover:shadow-orange-500/40 transition transform active:scale-95 inline-flex items-center gap-2"
+                  className="bg-[var(--cta)] hover:bg-orange-600 text-white px-8 py-4 rounded-lg font-bold text-sm uppercase tracking-wider shadow-sm shadow-orange-500/20 hover:shadow-orange-500/40 transition transform active:scale-95 inline-flex items-center gap-2"
                 >
                   <Sparkles className="w-5 h-5" />
                   <span>CHECK MY ELIGIBILITY & APPLY</span>

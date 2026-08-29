@@ -1,1 +1,253 @@
 @import "tailwindcss";
+@import "./fonts.css";
+
+/* Never scan Claude Code's state directory: it holds a worktree with an older copy of
+   this app, whose class names would otherwise be emitted into the production CSS. */
+@source not "../.claude";
+
+/*
+ * ── Unite Solar design system ──────────────────────────────────────────────
+ *
+ * Direction: a precision instrument for an energy business, not a brochure. Paper-cool
+ * ground, hairline rules doing the work that drop shadows used to do, navy as structural
+ * ink, and orange spent only where a decision happens — a primary action, an active
+ * route, a figure that needs attention. If orange is everywhere it signals nothing.
+ *
+ * Type: Archivo carries the interface (a grotesque with more character than the usual
+ * system stack), Instrument Serif appears only at display sizes and on hero numerals,
+ * JetBrains Mono sets identifiers and tabular figures. Three roles, no overlap.
+ */
+
+@theme {
+  /* The scaffold shipped ~1,150 `emerald-*` utilities and the brand has no green in it.
+     Rather than rewriting every one, the emerald ramp *is* the brand navy — each step
+     keeps its original visual weight, so contrast relationships survive untouched. */
+  --color-emerald-50: #f2f6fb;
+  --color-emerald-100: #e2ebf5;
+  --color-emerald-200: #c2d5e9;
+  --color-emerald-300: #93b4d5;
+  --color-emerald-400: #5b8bbb;
+  --color-emerald-500: #356a9e;
+  --color-emerald-600: #1e5081;
+  --color-emerald-700: #123d68;
+  --color-emerald-800: #072c53;
+  --color-emerald-900: #051f3c;
+  --color-emerald-950: #03142a;
+
+  --color-teal-50: #f2f6fb;
+  --color-teal-100: #e2ebf5;
+  --color-teal-200: #c2d5e9;
+  --color-teal-300: #93b4d5;
+  --color-teal-400: #5b8bbb;
+  --color-teal-500: #356a9e;
+  --color-teal-600: #1e5081;
+  --color-teal-700: #123d68;
+  --color-teal-800: #072c53;
+  --color-teal-900: #051f3c;
+
+  --color-orange-50: #fef6ee;
+  --color-orange-100: #fde9d5;
+  --color-orange-200: #fad0aa;
+  --color-orange-300: #f7b174;
+  --color-orange-400: #f3943c;
+  --color-orange-500: #ef7d20;
+  --color-orange-600: #d96410;
+  --color-orange-700: #a6440c;
+  --color-orange-800: #8e3d13;
+  --color-orange-900: #743413;
+
+  --color-amber-400: #f3a63f;
+  --color-amber-500: #ef8f20;
+  --color-amber-600: #d97a0f;
+
+  --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrainsMono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  /* Surfaces. Cool near-white rather than the warm cream that reads as generic. */
+  --ground: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #fafbfc;
+  --surface-inset: #f0f2f5;
+
+  /* Hairlines carry structure here, so there are two weights of them. */
+  --line: #e4e7ec;
+  --line-strong: #d3d8e0;
+
+  --ink: #0a1a2b;
+  --ink-2: #3d4a5c;
+  /* Both muted inks are set to clear 4.5:1 against the ground (#f5f6f8), not just
+     against pure white — most muted text in this app sits on the ground, and the
+     previous values measured 4.06–4.46:1 there. */
+  --ink-3: #566270;
+  --ink-4: #67717f;
+
+  --navy: #072c53;
+  --navy-700: #123d68;
+  --navy-100: #e2ebf5;
+  --navy-50: #f2f6fb;
+
+  --accent: #ef7d20;
+  --accent-weak: #fef6ee;
+  --accent-line: #fad0aa;
+
+  /* On-dark text. The navy/amber inks below are tuned for light surfaces; used on a navy
+     or near-black panel they measured 1.27:1 and 2.73:1 — effectively invisible. These are
+     the light counterparts for text that sits on a dark ground. */
+  --on-dark: #f2f6fb;
+  --on-dark-2: #c2d5e9;
+  --on-dark-accent: #93b4d5;
+  --on-dark-amber: #f7b174;
+
+  /* Primary call-to-action. The previous #FF5D00 gave white text only 3.08:1; these
+     buttons carry bold uppercase text below 18.66px, which needs 4.5:1. */
+  --cta: #cc4a00;
+  --cta-hover: #a83c00;
+
+  --good: #0f7a4a;
+  --good-weak: #e9f6ef;
+  --warn: #a65a00;
+  --warn-weak: #fdf3e6;
+  --bad: #b42318;
+  --bad-weak: #fdeceb;
+
+  --r-sm: 6px;
+  --r: 9px;
+  --r-lg: 13px;
+
+  --sidebar-w: 248px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  /* A wide table must scroll inside its own container, never rock the whole page. */
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Type roles ────────────────────────────────────────────────────────── */
+
+/* Sans throughout. A serif display face reads as editorial; this is an operations tool,
+   and headings should sit in the same voice as the rest of the interface. */
+.font-display {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.022em;
+}
+
+.font-mono,
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* Stat-tile figures: same grotesque as everything else, with tabular figures so columns
+   of numbers line up. Weight and tight tracking give them presence instead of a serif. */
+.numeral {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+
+.eyebrow {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  /* Not `color:` — this rule is emitted after Tailwind's utilities, so a plain colour
+     declaration silently beat every text-[...] on the same element. A custom property with
+     a default lets a utility win while unstyled eyebrows keep the muted ink. */
+  color: var(--eyebrow-color, var(--ink-4));
+}
+
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Focus ─────────────────────────────────────────────────────────────── */
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── Scrollbars inside panels ──────────────────────────────────────────── */
+
+.scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.scroll-slim::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+.scroll-slim::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+}
+.scroll-slim::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ── Paper texture ─────────────────────────────────────────────────────────
+   A single hairline grid, barely visible, so large empty areas read as drafting
+   paper rather than as dead white space. One texture, used once. */
+
+.paper-grid {
+  background-image:
+    linear-gradient(to right, rgba(10, 26, 43, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 26, 43, 0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* ── Entrance ──────────────────────────────────────────────────────────────
+   One orchestrated page-load stagger rather than motion scattered everywhere. */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rise {
+  animation: rise 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -46,19 +46,19 @@ export const StoreEligibility: React.FC<StoreEligibilityProps> = ({ onSelectView
           <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider">
             Eligibility Checklist
           </span>
-          <h2 className="text-3xl font-black text-slate-900">Store Eligibility Diagnostic</h2>
+          <h2 className="text-3xl font-semibold text-slate-900">Store Eligibility Diagnostic</h2>
           <p className="text-slate-600 text-xs sm:text-sm">
             Check your business readiness to become an authorised Unite Solar franchise.
           </p>
         </div>
 
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-6">
+        <div className="bg-white rounded-xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
           
           {/* Owner Type Selector */}
-          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
               <h3 className="font-bold text-slate-900 text-sm">Select Applicant Profile:</h3>
-              <p className="text-xs text-slate-500">Existing business owners are preferred, but ambitious new entrepreneurs can also apply.</p>
+              <p className="text-xs text-[var(--ink-3)]">Existing business owners are preferred, but ambitious new entrepreneurs can also apply.</p>
             </div>
             <div className="flex gap-2">
               <button
@@ -90,7 +90,7 @@ export const StoreEligibility: React.FC<StoreEligibilityProps> = ({ onSelectView
                   <div
                     key={idx}
                     onClick={() => toggleCriteria(item.title)}
-                    className={`p-4 rounded-2xl border transition cursor-pointer flex items-start gap-3 ${
+                    className={`p-4 rounded-lg border transition cursor-pointer flex items-start gap-3 ${
                       isSelected
                         ? "bg-emerald-50/80 border-emerald-500 text-emerald-900"
                         : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
@@ -101,7 +101,7 @@ export const StoreEligibility: React.FC<StoreEligibilityProps> = ({ onSelectView
                     </div>
                     <div>
                       <h4 className="font-bold text-xs sm:text-sm">{item.title}</h4>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{item.desc}</p>
+                      <p className="text-[11px] text-[var(--ink-3)] mt-0.5">{item.desc}</p>
                     </div>
                   </div>
                 );
@@ -110,11 +110,11 @@ export const StoreEligibility: React.FC<StoreEligibilityProps> = ({ onSelectView
           </div>
 
           {/* Diagnostic Result */}
-          <div className="p-6 bg-slate-900 text-white rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="p-6 bg-slate-900 text-white rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-2xl font-black text-emerald-400">{score}% Eligibility Score</span>
-                <span className="text-xs bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded">
+                <span className="text-2xl font-semibold text-[var(--on-dark-accent)]">{score}% Eligibility Score</span>
+                <span className="text-xs bg-emerald-500/20 text-[var(--on-dark-accent)] font-bold px-2 py-0.5 rounded">
                   {score >= 60 ? "High Qualification" : "Moderate Qualification"}
                 </span>
               </div>
@@ -127,7 +127,7 @@ export const StoreEligibility: React.FC<StoreEligibilityProps> = ({ onSelectView
 
             <button
               onClick={() => onSelectView("apply")}
-              className="bg-[#FF5D00] hover:bg-orange-600 text-white px-6 py-3.5 rounded-xl font-bold text-xs uppercase tracking-wider shadow-md transition flex items-center gap-2 whitespace-nowrap"
+              className="bg-[var(--cta)] hover:bg-orange-600 text-white px-6 py-3.5 rounded-xl font-bold text-xs uppercase tracking-wider shadow-md transition flex items-center gap-2 whitespace-nowrap"
             >
               <Sparkles className="w-4 h-4" />
               <span>PROCEED TO APPLICATION</span>

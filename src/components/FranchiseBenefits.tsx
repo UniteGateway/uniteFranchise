@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { ViewMode, InvestmentRange } from "../types";
-import { generateProspectusPDF } from "../utils/prospectusGenerator";
 import {
   Award,
   TrendingUp,
@@ -51,9 +50,14 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
 
-  const handleDownloadProspectus = () => {
+  const handleDownloadProspectus = async () => {
     setIsDownloading(true);
     try {
+      // jsPDF and html2canvas are ~576 kB, and this component sits on the landing page.
+      // Importing them here means a prospect on a phone downloads them only if they
+      // actually ask for the prospectus, rather than on first paint.
+      const { generateProspectusPDF } = await import("../utils/prospectusGenerator");
+
       generateProspectusPDF({
         franchiseFee,
         districtFranchiseFee,
@@ -157,18 +161,18 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
             >
               {downloadSuccess ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <Check className="w-3.5 h-3.5 text-emerald-100" />
                   <span>Prospectus Downloaded!</span>
                 </>
               ) : (
                 <>
-                  <Download className="w-3.5 h-3.5 text-emerald-400" />
+                  <Download className="w-3.5 h-3.5 text-emerald-100" />
                   <span>Download Prospectus PDF</span>
                 </>
               )}
             </button>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-semibold text-slate-900 tracking-tight">
             Unite Solar Franchise Investment & Benefits
           </h1>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
@@ -180,21 +184,21 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
         <div className="grid lg:grid-cols-12 gap-8 items-start">
           
           {/* FRANCHISE FEE CARD */}
-          <div className="lg:col-span-5 bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-950 text-white rounded-3xl p-6 sm:p-8 border border-emerald-500/30 shadow-2xl relative overflow-hidden space-y-6">
+          <div className="lg:col-span-5 text-white rounded-xl p-6 sm:p-8 border border-emerald-500/30 shadow-sm relative overflow-hidden space-y-6 bg-[var(--navy)]">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <div>
-                <span className="text-xs uppercase font-bold text-emerald-400 tracking-wider">
+                <span className="text-xs uppercase font-bold text-[var(--on-dark-accent)] tracking-wider">
                   5-Year Franchise Licence
                 </span>
                 <h3 className="text-xl font-bold text-white mt-1">Franchise Licence Fee</h3>
               </div>
-              <div className="p-3 bg-orange-500/20 text-orange-400 rounded-2xl border border-orange-500/30">
+              <div className="p-3 bg-orange-500/20 text-[var(--accent-weak)] rounded-lg border border-orange-500/30">
                 <Award className="w-8 h-8" />
               </div>
             </div>
 
             <div className="space-y-2">
-              <div className="text-4xl sm:text-5xl font-black text-white">
+              <div className="text-4xl sm:text-5xl font-semibold text-white">
                 ₹{(franchiseFee).toLocaleString("en-IN")}
               </div>
               <p className="text-xs text-slate-300">
@@ -203,29 +207,29 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
             </div>
 
             {/* DIRECT DELIVERABLES HIGHLIGHT BOX */}
-            <div className="p-4 bg-slate-800/80 rounded-2xl border border-slate-700/60 space-y-3">
-              <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-widest block border-b border-slate-700 pb-1.5">
+            <div className="p-4 bg-slate-800/80 rounded-lg border border-slate-700/60 space-y-3">
+              <span className="text-[11px] font-bold text-[var(--on-dark-accent)] uppercase tracking-widest block border-b border-slate-700 pb-1.5">
                 Included Deliverables & Marketing Kit:
               </span>
               <ul className="space-y-2 text-xs text-slate-200">
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-[var(--on-dark-accent)] shrink-0" />
                   <span><strong className="text-white">Licence Fee</strong> for 5 Years territory rights</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-[var(--on-dark-accent)] shrink-0" />
                   <span><strong className="text-white">Board</strong> will be given as per site measurements</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-[var(--on-dark-accent)] shrink-0" />
                   <span><strong className="text-white">Brochures</strong> (Product & Solar Solutions catalog)</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-[var(--on-dark-accent)] shrink-0" />
                   <span><strong className="text-white">Flyers</strong> (Promotional marketing handouts)</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-[var(--on-dark-accent)] shrink-0" />
                   <span><strong className="text-white">Digital Marketing Support</strong> (Local lead ads & SEO)</span>
                 </li>
               </ul>
@@ -251,13 +255,13 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
                     }`}
                   >
                     <span>{opt}</span>
-                    {selectedInvestment === opt && <CheckCircle2 className="w-4 h-4 text-emerald-200" />}
+                    {selectedInvestment === opt && <CheckCircle2 className="w-4 h-4 text-[var(--on-dark-accent)]" />}
                   </button>
                 ))}
               </div>
 
               <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-[11px] text-amber-200 flex items-start gap-2">
-                <Info className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                <Info className="w-4 h-4 text-[var(--warn)] flex-shrink-0 mt-0.5" />
                 <span>
                   Note: Do not automatically assume you need maximum capital. We evaluate realistic store readiness & territory requirements.
                 </span>
@@ -266,7 +270,7 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
 
             <button
               onClick={() => onSelectView("apply")}
-              className="w-full py-3.5 bg-[#FF5D00] hover:bg-orange-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-lg transition flex items-center justify-center gap-2"
+              className="w-full py-3.5 bg-[var(--cta)] hover:bg-orange-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm transition flex items-center justify-center gap-2"
             >
               <Sparkles className="w-4 h-4" />
               <span>START APPLICATION WITH THIS CAPACITY</span>
@@ -276,53 +280,53 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
           {/* DUAL REVENUE OPPORTUNITIES */}
           <div className="lg:col-span-7 space-y-6">
             
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-6">
+            <div className="bg-white rounded-xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
               <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-                <div className="p-3 bg-emerald-100 text-emerald-800 rounded-2xl">
+                <div className="p-3 bg-emerald-100 text-emerald-800 rounded-lg">
                   <TrendingUp className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-black text-slate-900">Multiple Revenue Streams</h3>
-                  <p className="text-xs text-slate-500 font-medium">Earn from both services and high-demand solar products</p>
+                  <h3 className="text-xl font-semibold text-slate-900">Multiple Revenue Streams</h3>
+                  <p className="text-xs text-[var(--ink-3)] font-medium">Earn from both services and high-demand solar products</p>
                 </div>
               </div>
 
               <div className="grid md:grid-cols-2 gap-6">
                 
                 {/* Commercial Services Profit Share */}
-                <div className="p-5 bg-emerald-50/80 rounded-2xl border border-emerald-200 space-y-3">
+                <div className="p-5 bg-emerald-50/80 rounded-lg border border-emerald-200 space-y-3">
                   <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-200 text-emerald-900 px-2.5 py-0.5 rounded-full">
                     Commercial Solar Revenue
                   </span>
                   <div className="space-y-1">
-                    <div className="text-2xl font-black text-emerald-900">
+                    <div className="text-2xl font-semibold text-emerald-900">
                       {serviceProfitShare}% <span className="text-xs font-bold text-emerald-700">Commercial Installs</span>
                     </div>
-                    <div className="text-xs font-black text-slate-500 uppercase tracking-widest">OR</div>
-                    <div className="text-2xl font-black text-slate-900">
+                    <div className="text-xs font-semibold text-[var(--ink-3)] uppercase tracking-widest">OR</div>
+                    <div className="text-2xl font-semibold text-slate-900">
                       {billSavingsProfitShare}% <span className="text-xs font-bold text-emerald-700">Power Bill Net Savings</span>
                     </div>
                   </div>
                   <p className="text-xs text-slate-700 leading-relaxed">
                     Earn <strong className="font-bold text-slate-900">{serviceProfitShare}% profit share</strong> on every commercial installation executed in your area <strong className="font-bold text-slate-900">OR {billSavingsProfitShare}% share on power bill net savings</strong> generated by the installed solar system.
                   </p>
-                  <p className="text-[10px] text-slate-500 italic border-t border-emerald-200/60 pt-2">
+                  <p className="text-[10px] text-[var(--ink-3)] italic border-t border-emerald-200/60 pt-2">
                     *Actual earnings depend on project scale, tariff rates, net metering, and commercial client contract structure.
                   </p>
                 </div>
 
                 {/* Product Margins */}
-                <div className="p-5 bg-orange-50/60 rounded-2xl border border-orange-200 space-y-3">
+                <div className="p-5 bg-orange-50/60 rounded-lg border border-orange-200 space-y-3">
                   <span className="text-[10px] font-bold uppercase tracking-wider bg-orange-200 text-orange-900 px-2.5 py-0.5 rounded-full">
                     Product Distribution
                   </span>
-                  <div className="text-3xl font-black text-orange-900">
+                  <div className="text-3xl font-semibold text-orange-900">
                     {productMarginMin}%–{productMarginMax}% <span className="text-xs font-bold text-orange-700">Product Margins</span>
                   </div>
                   <p className="text-xs text-slate-700 leading-relaxed">
                     Earn strong product margins across eligible Unite Solar product categories (Modules, Inverters, Batteries, Solar Pumps, EV Charging).
                   </p>
-                  <p className="text-[10px] text-slate-500 italic border-t border-orange-200/60 pt-2">
+                  <p className="text-[10px] text-[var(--ink-3)] italic border-t border-orange-200/60 pt-2">
                     *Partner products are part of the ecosystem, including selected partner brands like Godrej, subject to category terms. No guaranteed income implied.
                   </p>
                 </div>
@@ -330,9 +334,9 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
               </div>
 
               {/* Summary Advantage Box */}
-              <div className="p-4 bg-slate-900 text-white rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="p-4 bg-slate-900 text-white rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <ShieldCheck className="w-8 h-8 text-emerald-400 flex-shrink-0" />
+                  <ShieldCheck className="w-8 h-8 text-[var(--on-dark-accent)] flex-shrink-0" />
                   <div>
                     <h4 className="font-bold text-sm text-white">All Commercial Terms Handled Centrally</h4>
                     <p className="text-xs text-slate-300">Clean transparent payouts, invoice generation & direct CRM tracking.</p>
@@ -358,7 +362,7 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
             <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider">
               Complete Corporate Support
             </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-slate-900">
               Everything You Need to Build the Business
             </h2>
             <p className="text-slate-600 text-xs sm:text-sm">
@@ -372,10 +376,10 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
               return (
                 <div
                   key={idx}
-                  className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md hover:border-emerald-500 transition-all space-y-4 flex flex-col justify-between"
+                  className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md hover:border-emerald-500 transition-all space-y-4 flex flex-col justify-between"
                 >
                   <div className="space-y-3">
-                    <div className={`w-12 h-12 rounded-2xl ${card.color} flex items-center justify-center font-bold`}>
+                    <div className={`w-12 h-12 rounded-lg ${card.color} flex items-center justify-center font-bold`}>
                       <IconComp className="w-6 h-6" />
                     </div>
                     <div>
@@ -394,7 +398,7 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
                   </div>
 
                   <div className="pt-2">
-                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    <span className="text-[11px] font-bold text-[var(--ink-3)] uppercase tracking-wider">
                       Included with Franchise
                     </span>
                   </div>
@@ -405,8 +409,8 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
         </div>
 
         {/* BOTTOM CTA BAR */}
-        <div className="bg-gradient-to-r from-emerald-900 to-teal-900 text-white p-8 rounded-3xl text-center space-y-4 shadow-xl">
-          <h2 className="text-2xl sm:text-3xl font-black">Ready to Start Your Local Solar Empire?</h2>
+        <div className="text-white p-8 rounded-xl text-center space-y-4 shadow-sm bg-[var(--navy)]">
+          <h2 className="text-2xl sm:text-3xl font-semibold">Ready to Start Your Local Solar Empire?</h2>
           <p className="text-emerald-100 text-xs sm:text-sm max-w-2xl mx-auto">
             Take the first step today. Download our comprehensive prospectus or fill out our simple store site survey and franchise application.
           </p>
@@ -414,14 +418,14 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
             <button
               onClick={handleDownloadProspectus}
               disabled={isDownloading}
-              className="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-6 py-3.5 rounded-2xl font-bold text-xs uppercase tracking-wider transition inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-6 py-3.5 rounded-lg font-bold text-xs uppercase tracking-wider transition inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
-              <Download className="w-4 h-4 text-emerald-400" />
+              <Download className="w-4 h-4 text-[var(--on-dark-accent)]" />
               <span>DOWNLOAD PROSPECTUS BROCHURE</span>
             </button>
             <button
               onClick={() => onSelectView("apply")}
-              className="bg-[#FF5D00] hover:bg-orange-600 text-white px-8 py-3.5 rounded-2xl font-bold text-xs uppercase tracking-wider shadow-lg transition inline-flex items-center gap-2 cursor-pointer"
+              className="bg-[var(--cta)] hover:bg-orange-600 text-white px-8 py-3.5 rounded-lg font-bold text-xs uppercase tracking-wider shadow-sm transition inline-flex items-center gap-2 cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
               <span>APPLY FOR UNITE SOLAR FRANCHISE NOW</span>

@@ -2,7 +2,16 @@ import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { config } from "./src/config/index.js";
-import { errorHandler } from "./src/middleware/errorHandler.js";
+import { verifyConfigOrExit } from "./src/config/verify.js";
+import { errorHandler, apiNotFound } from "./src/middleware/errorHandler.js";
+import {
+  cors,
+  securityHeaders,
+  hideFingerprint,
+} from "./src/middleware/security.js";
+import { requestContext } from "./src/middleware/requestContext.js";
+import { requestTimeout } from "./src/middleware/requestTimeout.js";
+import { apiLimiter } from "./src/middleware/rateLimit.js";
 
 // Import API Routers
 import authRouter from "./src/routes/auth.js";
@@ -19,7 +28,6 @@ import productsRouter from "./src/routes/products.js";
 import inventoryRouter from "./src/routes/inventory.js";
 import customersRouter from "./src/routes/customers.js";
 import servicesRouter from "./src/routes/services.js";
-import supportRouter from "./src/routes/support.js";
 import trainingRouter from "./src/routes/training.js";
 import financingRouter from "./src/routes/financing.js";
 import settingsRouter from "./src/routes/settings.js";
@@ -27,70 +35,100 @@ import notificationsRouter from "./src/routes/notifications.js";
 import auditRouter from "./src/routes/audit.js";
 import dashboardRouter from "./src/routes/dashboard.js";
 import otpRouter from "./src/routes/otp.js";
-import phase4Router from "./src/routes/phase4.js";
-import phase5Router from "./src/routes/phase5.js";
-import phase6Router from "./src/routes/phase6.js";
-import phase7Router from "./src/routes/phase7.js";
+import paymentsRouter from "./src/routes/payments.js";
+import solarRouter from "./src/routes/solar.js";
+import partnerRouter from "./src/routes/partner.js";
+import customerPortalRouter from "./src/routes/customerPortal.js";
+import networkRouter from "./src/routes/network.js";
+import energyRouter from "./src/routes/energy.js";
+import marketplaceRouter from "./src/routes/marketplace.js";
+import aiRouter from "./src/routes/ai.js";
 
-import { db } from "./src/services/store.js";
+import { loadCommercialSettings } from "./src/routes/settings.js";
+import { listAll } from "./src/lib/query.js";
+import { getSupabase } from "./src/lib/supabase.js";
 
-async function startServer() {
+export async function createApp() {
   const app = express();
-  const PORT = config.port;
 
-  // Body parser middleware
-  app.use(express.json({ limit: "25mb" }));
-  app.use(express.urlencoded({ extended: true, limit: "25mb" }));
+  // Must be set before any middleware reads req.ip. See config.trustProxyHops for why
+  // this is a count rather than `true`.
+  app.set("trust proxy", config.trustProxyHops);
+  app.disable("x-powered-by");
 
-  // CORS headers
-  app.use((_req, res, next) => {
-    res.header("Access-Control-Allow-Origin", "*");
-    res.header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-    res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization");
-    if (_req.method === "OPTIONS") {
-      return res.sendStatus(200);
-    }
-    next();
-  });
+  app.use(hideFingerprint);
+  app.use(requestContext);
+  app.use(requestTimeout());
+  app.use(securityHeaders);
+  app.use(cors);
 
-  // Health Check
+  // 1 MB is ample for JSON. The photo checklist posts base64 images, so those two routes
+  // get their own larger ceiling below rather than raising the limit for every endpoint —
+  // a 25 MB body limit on /auth/login is free denial-of-service capacity.
+  app.use("/api/stores/photos", express.json({ limit: "12mb" }));
+  app.use("/api/documents", express.json({ limit: "12mb" }));
+  app.use("/api/applications", express.json({ limit: "12mb" }));
+  app.use(express.json({ limit: "1mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+
+  // Liveness: is the process up. Deliberately does not touch the database, so a database
+  // blip cannot make an orchestrator kill healthy app containers.
   app.get("/api/health", (_req, res) => {
     res.json({
       status: "ok",
       service: "Unite Solar Franchise API Engine",
       timestamp: new Date().toISOString(),
-      version: "2026.1.0"
+      version: "2026.1.0",
     });
   });
 
-  // Legacy dynamic config endpoints compatibility
-  app.get("/api/config", (_req, res) => {
-    const settingsObj: Record<string, any> = {};
-    db.systemSettings.forEach((s) => {
-      const num = Number(s.value);
-      settingsObj[s.key] = isNaN(num) ? s.value : num;
-    });
+  // Readiness: can this instance actually serve traffic. Checked by load balancers before
+  // routing to a new deployment.
+  app.get("/api/ready", async (_req, res) => {
+    try {
+      const { error } = await getSupabase()
+        .from("system_settings")
+        .select("key", { count: "exact", head: true })
+        .limit(1);
 
-    res.json({
-      franchiseFee: settingsObj.FRANCHISE_FEE || 500000,
-      districtFranchiseFee: settingsObj.DISTRICT_FRANCHISE_FEE || 1000000,
-      serviceProfitShare: settingsObj.SERVICE_PROFIT_SHARE || 20,
-      districtServiceProfitShare: settingsObj.DISTRICT_SERVICE_PROFIT_SHARE || 25,
-      billSavingsProfitShare: settingsObj.BILL_SAVINGS_PROFIT_SHARE || 30,
-      districtBillSavingsProfitShare: settingsObj.DISTRICT_BILL_SAVINGS_PROFIT_SHARE || 50,
-      productMarginMin: settingsObj.PRODUCT_MARGIN_MIN || 6,
-      productMarginMax: settingsObj.PRODUCT_MARGIN_MAX || 10,
-      partnerBrands: db.partnerBrands,
-      products: db.products,
-      updatedAt: new Date().toISOString()
-    });
-  });
+      if (error) throw error;
 
-  app.post("/api/config/update", (req, res) => {
-    if (req.body.products && Array.isArray(req.body.products)) {
-      db.products = req.body.products;
+      res.json({ status: "ready", database: "ok" });
+    } catch (err) {
+      res.status(503).json({
+        status: "not_ready",
+        database: "unreachable",
+        message: err instanceof Error ? err.message : String(err),
+      });
     }
-    res.json({ success: true, message: "Config updated" });
+  });
+
+  // Blanket ceiling. Route-specific limiters (login, OTP, application submission) are
+  // stricter and are applied inside their routers.
+  app.use("/api", apiLimiter);
+
+  // Legacy dynamic config endpoint, kept for older clients. /api/settings is the
+  // current equivalent and returns the same commercial figures in an envelope.
+  app.get("/api/config", async (_req, res, next) => {
+    try {
+      const [{ resolved }, partnerBrands, products, productCategories] =
+        await Promise.all([
+          loadCommercialSettings(),
+          listAll("partner_brands", "display_order"),
+          listAll("products", "name"),
+          listAll("product_categories", "display_order"),
+        ]);
+
+      res.json({
+        ...resolved,
+        partnerBrands,
+        products,
+        productCategories,
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      next(err);
+    }
   });
 
   // Mount API Modules
@@ -108,7 +146,6 @@ async function startServer() {
   app.use("/api/inventory", inventoryRouter);
   app.use("/api/customers", customersRouter);
   app.use("/api/services", servicesRouter);
-  app.use("/api/support", supportRouter);
   app.use("/api/training", trainingRouter);
   app.use("/api/financing", financingRouter);
   app.use("/api/settings", settingsRouter);
@@ -116,33 +153,131 @@ async function startServer() {
   app.use("/api/audit-logs", auditRouter);
   app.use("/api/dashboard", dashboardRouter);
   app.use("/api/otp", otpRouter);
-  app.use("/api/v1", phase4Router);
-  app.use("/api/v1", phase5Router);
-  app.use("/api/v1", phase6Router);
-  app.use("/api/v1", phase7Router);
-  app.use("/api", phase7Router);
+  app.use("/api/payments", paymentsRouter);
+  app.use("/api/solar", solarRouter);
+  app.use("/api/partner", partnerRouter);
+  app.use("/api/customer-portal", customerPortalRouter);
+  app.use("/api/network", networkRouter);
+  app.use("/api/energy", energyRouter);
+  app.use("/api/marketplace", marketplaceRouter);
+  app.use("/api/ai", aiRouter);
 
-  // Error Handler
-  app.use(errorHandler);
+  // An unmatched /api path must not fall through to the SPA fallback below, or a typo'd
+  // endpoint returns index.html with a 200 and the client fails while parsing HTML as JSON.
+  app.use("/api", apiNotFound);
+
+  // Scoped to /api so it lives inside createApp: an API error must produce the JSON error
+  // envelope even when the app is constructed without the static/SPA layers around it.
+  // Without this, a thrown route error escaped to Express's default handler and came back
+  // as an HTML error page that the frontend could not parse.
+  app.use("/api", errorHandler);
+
+  return app;
+}
+
+async function startServer() {
+  verifyConfigOrExit();
+
+  const app = await createApp();
+  const PORT = config.port;
 
   // Vite development middleware vs Static asset serving
-  if (process.env.NODE_ENV !== "production") {
+  if (config.nodeEnv !== "production") {
     const vite = await createViteServer({
       server: { middlewareMode: true },
-      appType: "spa"
+      appType: "spa",
     });
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
+
+    app.use(
+      express.static(distPath, {
+        // Vite fingerprints asset filenames, so they can be cached indefinitely.
+        setHeaders: (res, filePath) => {
+          if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader(
+              "Cache-Control",
+              "public, max-age=31536000, immutable",
+            );
+          } else {
+            res.setHeader("Cache-Control", "no-cache");
+          }
+        },
+      }),
+    );
+
     app.get("*", (_req, res) => {
       res.sendFile(path.join(distPath, "index.html"));
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Unite Solar Franchise Full-Stack Platform listening on http://0.0.0.0:${PORT}`);
+  // Catch-all for errors raised outside /api — the static handler and the SPA fallback.
+  // API errors were already handled inside createApp.
+  app.use(errorHandler);
+
+  const server = app.listen(PORT, "0.0.0.0", () => {
+    console.log(
+      JSON.stringify({
+        level: "info",
+        message: "Unite Solar Franchise Platform listening",
+        url: `http://0.0.0.0:${PORT}`,
+        env: config.nodeEnv,
+      }),
+    );
   });
+
+  // Graceful shutdown: stop accepting connections, let in-flight requests finish, then
+  // exit. Without this, a deploy or scale-down kills requests mid-write.
+  let shuttingDown = false;
+
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    console.log(
+      JSON.stringify({
+        level: "info",
+        message: `${signal} received, draining`,
+      }),
+    );
+
+    server.close((err) => {
+      if (err) {
+        console.error("[shutdown] error while closing server:", err);
+        process.exit(1);
+      }
+      console.log(
+        JSON.stringify({ level: "info", message: "drained, exiting" }),
+      );
+      process.exit(0);
+    });
+
+    // Don't hang forever on a stuck connection.
+    setTimeout(() => {
+      console.error("[shutdown] timed out after 15s, forcing exit");
+      process.exit(1);
+    }, 15_000).unref();
+  };
+
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+
+  // A rejection nobody handled means state is unknown; log loudly rather than continuing
+  // in a state we cannot reason about.
+  process.on("unhandledRejection", (reason) => {
+    console.error("[fatal] unhandled promise rejection:", reason);
+  });
+
+  process.on("uncaughtException", (err) => {
+    console.error("[fatal] uncaught exception:", err);
+    shutdown("uncaughtException");
+  });
+
+  return server;
 }
 
-startServer();
+// Only auto-start when run directly, so tests can import createApp without binding a port.
+if (process.env.NODE_ENV !== "test") {
+  startServer();
+}

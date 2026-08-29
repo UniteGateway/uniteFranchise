@@ -64,7 +64,7 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
           <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider">
             Financial ROI Calculator
           </span>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-semibold text-slate-900 tracking-tight">
             Calculate Your Business Earnings & Payback
           </h1>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
@@ -73,17 +73,17 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
         </div>
 
         {/* MODEL TOGGLE SWITCHER */}
-        <div className="bg-white p-2 sm:p-3 rounded-2xl border border-slate-200 shadow-sm max-w-2xl mx-auto flex gap-2">
+        <div className="bg-white p-2 sm:p-3 rounded-lg border border-slate-200 shadow-sm max-w-2xl mx-auto flex gap-2">
           <button
             type="button"
             onClick={() => setSelectedModel("unit")}
             className={`flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 ${
               selectedModel === "unit"
                 ? "bg-slate-900 text-white shadow-md"
-                : "text-slate-600 hover:bg-slate-100"
+                : "text-[var(--ink-2)] hover:bg-slate-100"
             }`}
           >
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <ShieldCheck className="w-4 h-4 text-[var(--navy)]" />
             <span>Unit Store (₹5 Lakhs)</span>
           </button>
 
@@ -96,13 +96,13 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
                 : "text-slate-600 hover:bg-slate-100"
             }`}
           >
-            <Crown className="w-4 h-4 text-orange-400" />
+            <Crown className="w-4 h-4 text-[var(--on-dark-amber)]" />
             <span>District Master Rights (₹10 Lakhs)</span>
           </button>
         </div>
 
         {/* CALCULATOR INTERFACE */}
-        <div className="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xl space-y-8">
+        <div className="bg-white rounded-xl p-6 sm:p-10 border border-slate-200 shadow-sm space-y-8">
           
           <div className="grid lg:grid-cols-12 gap-8 items-center">
             
@@ -110,18 +110,18 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
             <div className="lg:col-span-7 space-y-6">
               
               {/* Active Model Indicator */}
-              <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 flex items-center justify-between">
+              <div className="p-4 bg-emerald-50 rounded-lg border border-emerald-200 flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] uppercase font-black tracking-widest text-emerald-700 block">Active Model Selected:</span>
-                  <span className="font-black text-slate-900 text-sm sm:text-base">
+                  <span className="text-[10px] uppercase font-semibold tracking-widest text-emerald-700 block">Active Model Selected:</span>
+                  <span className="font-semibold text-slate-900 text-sm sm:text-base">
                     {selectedModel === "district" ? "District Master Rights (₹10 Lakhs Fee)" : "Unit Store Franchise (₹5 Lakhs Fee)"}
                   </span>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs font-bold text-orange-600 block">
+                  <span className="text-xs font-bold text-orange-700 block">
                     {activeServiceProfitShare}% Net Profit Share
                   </span>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[10px] text-[var(--ink-3)]">
                     {activeBillSavingsShare}% Power Bill Share
                   </span>
                 </div>
@@ -142,7 +142,7 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
                   onChange={(e) => setMonthlyFootfall(Number(e.target.value))}
                   className="w-full accent-emerald-600 h-2 bg-slate-200 rounded-lg cursor-pointer"
                 />
-                <div className="flex justify-between text-[10px] text-slate-400">
+                <div className="flex justify-between text-[10px] text-[var(--ink-3)]">
                   <span>30 Small Shop</span>
                   <span>300 Medium Store</span>
                   <span>600+ Large Dealer</span>
@@ -164,7 +164,7 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
                   onChange={(e) => setConversionRatePercent(Number(e.target.value))}
                   className="w-full accent-orange-500 h-2 bg-slate-200 rounded-lg cursor-pointer"
                 />
-                <div className="flex justify-between text-[10px] text-slate-400">
+                <div className="flex justify-between text-[10px] text-[var(--ink-3)]">
                   <span>1% Conservative</span>
                   <span>4% Moderate</span>
                   <span>10% High Demand</span>
@@ -186,7 +186,7 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
                   onChange={(e) => setAvgProjectValueLakhs(Number(e.target.value))}
                   className="w-full accent-teal-600 h-2 bg-slate-200 rounded-lg cursor-pointer"
                 />
-                <div className="flex justify-between text-[10px] text-slate-400">
+                <div className="flex justify-between text-[10px] text-[var(--ink-3)]">
                   <span>₹1.5L (3kW Home)</span>
                   <span>₹3.0L (6kW Rooftop)</span>
                   <span>₹10L+ (Commercial)</span>
@@ -208,9 +208,9 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
                         : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
                     }`}
                   >
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold">Option A</div>
-                    <div className="text-xs font-black">{activeServiceProfitShare}% Profit Share</div>
-                    <div className="text-[10px] text-slate-500">On Commercial Installation</div>
+                    <div className="text-[10px] uppercase tracking-wider text-[var(--ink-3)] font-extrabold">Option A</div>
+                    <div className="text-xs font-semibold">{activeServiceProfitShare}% Profit Share</div>
+                    <div className="text-[10px] text-[var(--ink-3)]">On Commercial Installation</div>
                   </button>
 
                   <button
@@ -222,16 +222,16 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
                         : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
                     }`}
                   >
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold">Option B</div>
-                    <div className="text-xs font-black">{activeBillSavingsShare}% Bill Savings</div>
-                    <div className="text-[10px] text-slate-500">On Net Power Bill Savings</div>
+                    <div className="text-[10px] uppercase tracking-wider text-[var(--ink-3)] font-extrabold">Option B</div>
+                    <div className="text-xs font-semibold">{activeBillSavingsShare}% Bill Savings</div>
+                    <div className="text-[10px] text-[var(--ink-3)]">On Net Power Bill Savings</div>
                   </button>
                 </div>
               </div>
 
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 space-y-1">
+              <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 text-xs text-slate-600 space-y-1">
                 <span className="font-bold text-slate-900">Calculated Monthly Solar Projects:</span>
-                <p className="text-sm font-black text-emerald-800">
+                <p className="text-sm font-semibold text-emerald-800">
                   ~{monthlySolarLeads} Projects / Month (~₹{(monthlyTotalTurnoverLakhs).toFixed(1)} Lakhs Monthly Business Volume)
                 </p>
               </div>
@@ -239,37 +239,37 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
             </div>
 
             {/* Results Display Right Card */}
-            <div className="lg:col-span-5 bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-950 text-white p-6 sm:p-8 rounded-3xl border border-emerald-500/30 shadow-2xl space-y-6">
+            <div className="lg:col-span-5 text-white p-6 sm:p-8 rounded-xl border border-emerald-500/30 shadow-sm space-y-6 bg-[var(--navy)]">
               
               <div className="border-b border-slate-800 pb-4">
-                <span className="text-xs uppercase font-bold text-emerald-400 tracking-wider">
+                <span className="text-xs uppercase font-bold text-[var(--on-dark-accent)] tracking-wider">
                   Projected Monthly Net Earnings
                 </span>
-                <div className="text-3xl sm:text-4xl font-black text-white mt-1">
+                <div className="text-3xl sm:text-4xl font-semibold text-white mt-1">
                   ₹{Math.round(totalMonthlyEarning).toLocaleString("en-IN")}
-                  <span className="text-xs text-emerald-300 font-bold block sm:inline"> / Month</span>
+                  <span className="text-xs text-[var(--on-dark-accent)] font-bold block sm:inline"> / Month</span>
                 </div>
               </div>
 
               <div className="space-y-3 text-xs">
                 <div className="p-3 bg-slate-800/80 rounded-xl flex justify-between items-center border border-slate-700/60">
                   <span className="text-slate-300">Product Margins ({avgMargin}% avg):</span>
-                  <span className="font-bold text-emerald-400">₹{Math.round(monthlyProductMarginEarning).toLocaleString("en-IN")}</span>
+                  <span className="font-bold text-[var(--on-dark-accent)]">₹{Math.round(monthlyProductMarginEarning).toLocaleString("en-IN")}</span>
                 </div>
 
                 <div className="p-3 bg-slate-800/80 rounded-xl flex justify-between items-center border border-slate-700/60">
                   <span className="text-slate-300">Service Profit Share ({activeServiceProfitShare}%):</span>
-                  <span className="font-bold text-orange-400">₹{Math.round(monthlyServiceEarning).toLocaleString("en-IN")}</span>
+                  <span className="font-bold text-[var(--on-dark-amber)]">₹{Math.round(monthlyServiceEarning).toLocaleString("en-IN")}</span>
                 </div>
 
                 <div className="p-3 bg-emerald-900/40 rounded-xl flex justify-between items-center border border-emerald-500/30">
-                  <span className="text-emerald-200 font-bold">Annual Earnings Projection:</span>
-                  <span className="font-black text-white text-sm">₹{Math.round(annualEarning).toLocaleString("en-IN")} / Year</span>
+                  <span className="text-[var(--on-dark-accent)] font-bold">Annual Earnings Projection:</span>
+                  <span className="font-semibold text-white text-sm">₹{Math.round(annualEarning).toLocaleString("en-IN")} / Year</span>
                 </div>
 
                 <div className="p-3 bg-slate-800/80 rounded-xl flex justify-between items-center border border-slate-700/60">
                   <span className="text-slate-300">Estimated Payback Period:</span>
-                  <span className="font-bold text-orange-400">{paybackMonths} Months</span>
+                  <span className="font-bold text-[var(--on-dark-amber)]">{paybackMonths} Months</span>
                 </div>
               </div>
 
@@ -279,7 +279,7 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
 
               <button
                 onClick={() => onSelectView("apply")}
-                className="w-full py-3.5 bg-[#FF5D00] hover:bg-orange-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-lg transition flex items-center justify-center gap-2"
+                className="w-full py-3.5 bg-[var(--cta)] hover:bg-orange-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm transition flex items-center justify-center gap-2"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>APPLY WITH THIS BUSINESS POTENTIAL</span>

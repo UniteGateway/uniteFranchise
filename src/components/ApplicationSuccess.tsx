@@ -28,9 +28,9 @@ export const ApplicationSuccess: React.FC<ApplicationSuccessProps> = ({
       <div className="container mx-auto max-w-3xl space-y-8 text-center">
         
         {/* Main Success Card */}
-        <div className="bg-white rounded-3xl p-8 sm:p-12 border border-slate-200 shadow-2xl space-y-6">
+        <div className="bg-white rounded-xl p-8 sm:p-12 border border-slate-200 shadow-sm space-y-6">
           
-          <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-3xl mx-auto flex items-center justify-center font-bold shadow-lg animate-bounce">
+          <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-xl mx-auto flex items-center justify-center font-bold shadow-sm animate-bounce">
             <CheckCircle2 className="w-12 h-12" />
           </div>
 
@@ -38,7 +38,7 @@ export const ApplicationSuccess: React.FC<ApplicationSuccessProps> = ({
             <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
               Application Submitted Successfully
             </span>
-            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-semibold text-slate-900 tracking-tight">
               Welcome to the Unite Solar Family!
             </h1>
             <p className="text-slate-600 text-sm max-w-lg mx-auto">
@@ -47,15 +47,15 @@ export const ApplicationSuccess: React.FC<ApplicationSuccessProps> = ({
           </div>
 
           {/* Application ID Pill */}
-          <div className="p-4 bg-slate-900 text-white rounded-2xl max-w-md mx-auto space-y-1">
+          <div className="p-4 bg-slate-900 text-white rounded-lg max-w-md mx-auto space-y-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Your Official Application ID</span>
-            <div className="text-2xl sm:text-3xl font-black text-emerald-400 font-mono tracking-widest">
+            <div className="text-2xl sm:text-3xl font-semibold text-[var(--on-dark-accent)] font-mono tracking-widest">
               {application.id}
             </div>
             <span className="text-[10px] text-slate-400">Save this ID for tracking and follow-up</span>
           </div>
 
-          <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+          <p className="text-xs text-[var(--ink-3)] max-w-md mx-auto leading-relaxed">
             Our zonal franchise evaluation team will review your site survey, location details, and business profile. You will be contacted within 24 to 48 hours for the next step.
           </p>
 
@@ -63,7 +63,7 @@ export const ApplicationSuccess: React.FC<ApplicationSuccessProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-slate-100 max-w-md mx-auto">
             <button
               onClick={handlePrint}
-              className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-xs flex items-center justify-center gap-2"
+              className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-[var(--ink)] rounded-xl font-bold text-xs flex items-center justify-center gap-2"
             >
               <Download className="w-4 h-4" />
               <span>Print / Download</span>
@@ -81,7 +81,7 @@ export const ApplicationSuccess: React.FC<ApplicationSuccessProps> = ({
               onClick={() => onSelectView("crm")}
               className="px-4 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2"
             >
-              <FileText className="w-4 h-4 text-orange-400" />
+              <FileText className="w-4 h-4 text-[var(--on-dark-amber)]" />
               <span>View in CRM</span>
             </button>
           </div>
@@ -89,7 +89,7 @@ export const ApplicationSuccess: React.FC<ApplicationSuccessProps> = ({
         </div>
 
         {/* Support Help Box */}
-        <div className="bg-emerald-900 text-white p-6 rounded-3xl flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="bg-emerald-900 text-white p-6 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-left space-y-1">
             <h3 className="font-bold text-base">Need immediate assistance?</h3>
             <p className="text-xs text-slate-200">Connect directly with our Franchise Zonal Representative.</p>

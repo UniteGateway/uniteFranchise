@@ -64,7 +64,7 @@ export const WhyUniteSolar: React.FC<WhyUniteSolarProps> = ({ onSelectView }) =>
           <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider">
             Competitive Advantage
           </span>
-          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+          <h2 className="text-3xl sm:text-4xl font-semibold text-slate-900 tracking-tight">
             Why Join Unite Solar?
           </h2>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
@@ -73,7 +73,7 @@ export const WhyUniteSolar: React.FC<WhyUniteSolarProps> = ({ onSelectView }) =>
         </div>
 
         {/* COMPARISON MATRIX TABLE */}
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           
           {/* Table Header */}
           <div className="grid grid-cols-1 md:grid-cols-2 bg-slate-900 text-white font-bold text-sm">
@@ -81,7 +81,7 @@ export const WhyUniteSolar: React.FC<WhyUniteSolarProps> = ({ onSelectView }) =>
               <XCircle className="w-5 h-5" />
               <span>Without Unite Solar (Independent Vendor)</span>
             </div>
-            <div className="p-4 sm:p-5 bg-emerald-950 flex items-center gap-2 text-emerald-400">
+            <div className="p-4 sm:p-5 bg-emerald-950 flex items-center gap-2 text-white">
               <CheckCircle2 className="w-5 h-5" />
               <span>With Unite Solar (Authorised Partner)</span>
             </div>
@@ -112,7 +112,7 @@ export const WhyUniteSolar: React.FC<WhyUniteSolarProps> = ({ onSelectView }) =>
         <div className="text-center pt-2">
           <button
             onClick={() => onSelectView("apply")}
-            className="bg-[#FF5D00] hover:bg-orange-600 text-white px-8 py-4 rounded-2xl font-bold text-sm uppercase tracking-wider shadow-lg transition inline-flex items-center gap-2"
+            className="bg-[var(--cta)] hover:bg-orange-600 text-white px-8 py-4 rounded-lg font-bold text-sm uppercase tracking-wider shadow-sm transition inline-flex items-center gap-2"
           >
             <Sparkles className="w-5 h-5" />
             <span>JOIN UNITE SOLAR NETWORK NOW</span>

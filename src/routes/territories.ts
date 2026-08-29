@@ -1,70 +1,181 @@
 import { Router, Response } from "express";
-import { db } from "../services/store.js";
+import { getSupabase, toApiError } from "../lib/supabase.js";
+import { camelize, pickSnake } from "../lib/caseMap.js";
+import { listRows, notFound, insertRow, validationError, rpcJson } from "../lib/query.js";
 import { authenticateJWT, requireRoles, AuthenticatedRequest } from "../middleware/auth.js";
+import { audit } from "../lib/audit.js";
 
 const router = Router();
 
-// GET /api/territories
-router.get("/", (req, res) => {
-  const { state, status, search } = req.query;
+// GET /api/territories — public; backs the territory directory on the landing page.
+router.get("/", async (req, res, next) => {
+  try {
+    const { state, status, search, page, limit } = req.query;
 
-  let list = [...db.territories];
+    const result = await listRows("territories", {
+      filters: { status },
+      ciFilters: { state },
+      searchColumns: ["name", "district", "city"],
+      searchTerm: search,
+      orderBy: "name",
+      ascending: true,
+      page,
+      limit
+    });
 
-  if (state) {
-    list = list.filter((t) => t.state.toLowerCase() === String(state).toLowerCase());
+    res.json({
+      success: true,
+      count: result.data.length,
+      data: result.data,
+      meta: result.meta
+    });
+  } catch (err) {
+    next(err);
   }
+});
 
-  if (status) {
-    list = list.filter((t) => t.status === status);
+// GET /api/territories/summary — tab counts and the state filter, no row dump.
+router.get("/summary", async (_req, res, next) => {
+  try {
+    const [counts, states] = await Promise.all([
+      rpcJson<{
+        available: number;
+        allotted: number;
+        reserved: number;
+        total: number;
+      }>("territory_directory_counts"),
+      rpcJson<string[]>("territory_states")
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        available: Number(counts?.available) || 0,
+        allotted: Number(counts?.allotted) || 0,
+        reserved: Number(counts?.reserved) || 0,
+        total: Number(counts?.total) || 0,
+        states: Array.isArray(states) ? states : []
+      }
+    });
+  } catch (err) {
+    next(err);
   }
+});
 
-  if (search) {
-    const q = String(search).toLowerCase();
-    list = list.filter((t) => t.name.toLowerCase().includes(q) || t.district.toLowerCase().includes(q) || t.city?.toLowerCase().includes(q));
+// GET /api/territories/states
+router.get("/states", async (_req, res, next) => {
+  try {
+    const states = await rpcJson<string[]>("territory_states");
+    res.json({ success: true, data: Array.isArray(states) ? states : [] });
+  } catch (err) {
+    next(err);
   }
-
-  res.json({ success: true, count: list.length, data: list });
 });
 
 // POST /api/territories
-router.post("/", authenticateJWT, requireRoles("SUPER_ADMIN", "ADMIN"), (req: AuthenticatedRequest, res: Response) => {
-  const { name, state, district, city, pincode, status, exclusive } = req.body;
+router.post(
+  "/",
+  authenticateJWT,
+  requireRoles("SUPER_ADMIN", "ADMIN"),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const { name, state, district } = req.body ?? {};
+      if (!name || !state || !district) {
+        throw validationError("Name, state and district are required");
+      }
 
-  if (!name || !state || !district) {
-    return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Name, state and district are required" } });
+      const body = req.body ?? {};
+      const territory = await insertRow("territories", {
+        name,
+        state,
+        district,
+        city: body.city || null,
+        pincode: body.pincode || null,
+        status: body.status || "AVAILABLE",
+        exclusive: Boolean(body.exclusive),
+        rights_type: body.rightsType || null,
+        allotted_partner_name: body.allottedPartnerName || null,
+        store_name: body.storeName || null,
+        store_address: body.storeAddress || null,
+        launch_date: body.launchDate || null,
+        solar_potential: body.solarPotential || null,
+        district_population: body.districtPopulation || null,
+        active_company_leads:
+          Number.parseInt(String(body.activeCompanyLeads ?? "0"), 10) || 0,
+        monthly_revenue_potential: body.monthlyRevenuePotential || null
+      });
+
+      audit(req, {
+        action: "TERRITORY_CREATED",
+        entityType: "territories",
+        entityId: (territory as any).id,
+        details: { name, state, district }
+      });
+
+      res.status(201).json({
+        success: true,
+        data: territory,
+        message: "Territory created successfully"
+      });
+    } catch (err) {
+      next(err);
+    }
   }
-
-  const territory = {
-    id: `ter-${Date.now()}`,
-    name,
-    state,
-    district,
-    city: city || null,
-    pincode: pincode || null,
-    status: status || "AVAILABLE",
-    exclusive: Boolean(exclusive),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  };
-
-  db.territories.push(territory);
-  res.status(201).json({ success: true, data: territory, message: "Territory created successfully" });
-});
+);
 
 // PATCH /api/territories/:id
-router.patch("/:id", authenticateJWT, requireRoles("SUPER_ADMIN", "ADMIN"), (req: AuthenticatedRequest, res: Response) => {
-  const territory = db.territories.find((t) => t.id === req.params.id);
-  if (!territory) {
-    return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Territory not found" } });
+router.patch(
+  "/:id",
+  authenticateJWT,
+  requireRoles("SUPER_ADMIN", "ADMIN"),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const updates = pickSnake(req.body ?? {}, [
+        "name",
+        "state",
+        "district",
+        "city",
+        "pincode",
+        "status",
+        "exclusive",
+        "assignedFranchiseId",
+        "rightsType",
+        "allottedPartnerName",
+        "storeName",
+        "storeAddress",
+        "launchDate",
+        "solarPotential",
+        "districtPopulation",
+        "activeCompanyLeads",
+        "monthlyRevenuePotential"
+      ]);
+
+      if (Object.keys(updates).length === 0) {
+        throw validationError("No editable fields supplied");
+      }
+
+      const { data, error } = await getSupabase()
+        .from("territories")
+        .update(updates)
+        .eq("id", req.params.id)
+        .select()
+        .maybeSingle();
+
+      if (error) throw toApiError(error);
+      if (!data) throw notFound("Territory");
+
+      audit(req, {
+        action: "TERRITORY_UPDATED",
+        entityType: "territories",
+        entityId: data.id,
+        details: { fields: Object.keys(updates) }
+      });
+
+      res.json({ success: true, data: camelize(data), message: "Territory updated" });
+    } catch (err) {
+      next(err);
+    }
   }
-
-  const { status, exclusive, assignedFranchiseId } = req.body;
-  if (status) territory.status = status;
-  if (exclusive !== undefined) territory.exclusive = Boolean(exclusive);
-  if (assignedFranchiseId !== undefined) territory.assignedFranchiseId = assignedFranchiseId;
-  territory.updatedAt = new Date().toISOString();
-
-  res.json({ success: true, data: territory, message: "Territory updated" });
-});
+);
 
 export default router;
