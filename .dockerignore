@@ -1,0 +1,28 @@
+# Never let a local .env reach the image: secrets are injected at runtime.
+.env
+.env.*
+!.env.example
+
+node_modules
+dist
+build
+coverage
+
+.git
+.gitignore
+.github
+.claude
+.firebaserc
+firebase*.json
+firestore.*
+storage.rules
+
+*.log
+.DS_Store
+# macOS resource forks
+._*
+**/._*
+
+# Docs and reports are not needed at runtime.
+*.md
+!SUPABASE_SETUP.md

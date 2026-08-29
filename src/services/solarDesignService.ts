@@ -3,7 +3,8 @@
  * Computes estimated solar generation, required shadow-free rooftop area, Bill of Materials (BOM), and ROI payback
  */
 
-import { db, collection, addDoc, getDocs, query, where } from "../firebase/firestore.js";
+import { getSupabase, toApiError } from "../lib/supabase.js";
+import { camelize } from "../lib/caseMap.js";
 
 export interface SolarSystemCalculationParams {
   monthlyBillAmount: number; // in INR
@@ -96,38 +97,77 @@ export class SolarDesignService {
   }
 
   /**
-   * Save Site Survey Record to Firestore
+   * Persists a site survey along with the sizing it produced.
+   *
+   * The calculation is stored with the row rather than recomputed on read, so a survey
+   * always shows the figures the customer was actually quoted even after the tariff or
+   * subsidy assumptions in calculateSolarSystem change.
    */
   static async recordSiteSurvey(surveyData: {
-    leadId?: string;
-    customerId?: string;
-    franchiseId?: string;
-    conductedBy: string;
+    leadId?: string | null;
+    customerId?: string | null;
+    franchiseId?: string | null;
+    conductedBy?: string | null;
     roofAreaSqFt: number;
-    roofType: string;
+    roofType?: string;
     monthlyBill: number;
-    sanctionedLoadKw: number;
-    gpsLatitude?: number;
-    gpsLongitude?: number;
-    shadingObstacles?: string;
-    recommendedKw: number;
-    surveyNotes?: string;
+    sanctionedLoadKw?: number;
+    gpsLatitude?: number | null;
+    gpsLongitude?: number | null;
+    shadingObstacles?: string | null;
+    surveyNotes?: string | null;
+    state?: string;
   }) {
     const calculation = SolarDesignService.calculateSolarSystem({
       monthlyBillAmount: surveyData.monthlyBill,
       roofAreaSqFt: surveyData.roofAreaSqFt,
-      roofType: (surveyData.roofType as any) || "RCC_FLAT",
-      state: "Rajasthan",
+      roofType: (surveyData.roofType as SolarSystemCalculationParams["roofType"]) || "RCC_FLAT",
+      state: surveyData.state || "Rajasthan",
       sanctionedLoadKw: surveyData.sanctionedLoadKw
     });
 
-    const surveyDoc = {
-      ...surveyData,
-      calculation,
-      createdAt: new Date().toISOString()
-    };
+    const { data, error } = await getSupabase()
+      .from("site_surveys")
+      .insert({
+        lead_id: surveyData.leadId ?? null,
+        customer_id: surveyData.customerId ?? null,
+        franchise_id: surveyData.franchiseId ?? null,
+        conducted_by: surveyData.conductedBy ?? null,
+        roof_area_sq_ft: surveyData.roofAreaSqFt,
+        roof_type: surveyData.roofType || "RCC_FLAT",
+        monthly_bill: surveyData.monthlyBill,
+        sanctioned_load_kw: surveyData.sanctionedLoadKw ?? null,
+        gps_latitude: surveyData.gpsLatitude ?? null,
+        gps_longitude: surveyData.gpsLongitude ?? null,
+        shading_obstacles: surveyData.shadingObstacles ?? null,
+        survey_notes: surveyData.surveyNotes ?? null,
+        calculation
+      })
+      .select()
+      .single();
 
-    const docRef = await addDoc(collection(db, "siteSurveys"), surveyDoc);
-    return { id: docRef.id, ...surveyDoc };
+    if (error) throw toApiError(error);
+
+    return camelize(data);
+  }
+
+  static async listSiteSurveys(filter: {
+    leadId?: string;
+    franchiseId?: string;
+    customerId?: string;
+  }) {
+    let query = getSupabase()
+      .from("site_surveys")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (filter.leadId) query = query.eq("lead_id", filter.leadId);
+    if (filter.franchiseId) query = query.eq("franchise_id", filter.franchiseId);
+    if (filter.customerId) query = query.eq("customer_id", filter.customerId);
+
+    const { data, error } = await query;
+    if (error) throw toApiError(error);
+
+    return camelize<any[]>(data ?? []);
   }
 }

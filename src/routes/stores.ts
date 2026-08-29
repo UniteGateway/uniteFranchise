@@ -1,80 +1,117 @@
 import { Router, Response } from "express";
-import { db } from "../services/store.js";
+import { getSupabase, toApiError } from "../lib/supabase.js";
+import { camelize } from "../lib/caseMap.js";
+import { insertRow, validationError } from "../lib/query.js";
 import { authenticateJWT, AuthenticatedRequest } from "../middleware/auth.js";
 
 const router = Router();
 
-// POST /api/stores (Store Survey)
-router.post("/", authenticateJWT, (req: AuthenticatedRequest, res: Response) => {
-  const { applicantId, businessId, address, city, district, state, pincode, latitude, longitude, areaSqFt, frontage, storageArea, parkingAvailable, floorCount, ownershipType, googleMapsUrl } = req.body;
+// POST /api/stores — store survey
+router.post("/", authenticateJWT, async (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const body = req.body ?? {};
+    const { applicantId, address, city, state, areaSqFt } = body;
 
-  if (!applicantId || !address || !city || !state || !areaSqFt) {
-    return res.status(400).json({
-      success: false,
-      error: { code: "VALIDATION_ERROR", message: "Applicant ID, address, city, state and carpet area (sq ft) are required" }
+    if (!applicantId || !address || !city || !state || !areaSqFt) {
+      throw validationError(
+        "Applicant ID, address, city, state and carpet area (sq ft) are required"
+      );
+    }
+
+    const area = Number.parseInt(String(areaSqFt), 10);
+    if (!Number.isFinite(area) || area <= 0) {
+      throw validationError("Carpet area must be a positive number of square feet");
+    }
+
+    const store = await insertRow("stores", {
+      applicant_id: applicantId,
+      business_id: body.businessId || null,
+      address,
+      city,
+      district: body.district || city,
+      state,
+      pincode: body.pincode || null,
+      latitude: body.latitude ? Number.parseFloat(body.latitude) : null,
+      longitude: body.longitude ? Number.parseFloat(body.longitude) : null,
+      area_sq_ft: area,
+      frontage: body.frontage || null,
+      storage_area: body.storageArea || null,
+      parking_available: Boolean(body.parkingAvailable),
+      floor_count: Number.parseInt(String(body.floorCount ?? "1"), 10) || 1,
+      ownership_type: body.ownershipType || "OWNED",
+      google_maps_url: body.googleMapsUrl || null
     });
-  }
 
-  const store = {
-    id: `str-${Date.now()}`,
-    applicantId,
-    businessId: businessId || null,
-    address,
-    city,
-    district: district || city,
-    state,
-    pincode,
-    latitude: latitude ? parseFloat(latitude) : null,
-    longitude: longitude ? parseFloat(longitude) : null,
-    areaSqFt: parseInt(String(areaSqFt), 10),
-    frontage: frontage || "15 ft",
-    storageArea: storageArea || "100 sq ft",
-    parkingAvailable: Boolean(parkingAvailable),
-    floorCount: floorCount ? parseInt(String(floorCount), 10) : 1,
-    ownershipType: ownershipType || "OWNED",
-    googleMapsUrl: googleMapsUrl || null,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  };
-
-  db.stores.push(store);
-  res.status(201).json({ success: true, data: store, message: "Store survey saved successfully" });
-});
-
-// POST /api/photos (Photo upload checklist)
-router.post("/photos", authenticateJWT, (req: AuthenticatedRequest, res: Response) => {
-  const { applicationId, type, fileUrl, thumbnailUrl, fileName, mimeType, latitude, longitude, capturedAt } = req.body;
-
-  if (!applicationId || !type || !fileUrl) {
-    return res.status(400).json({
-      success: false,
-      error: { code: "VALIDATION_ERROR", message: "Application ID, photo type and image file URL are required" }
+    res.status(201).json({
+      success: true,
+      data: store,
+      message: "Store survey saved successfully"
     });
+  } catch (err) {
+    next(err);
   }
-
-  const photo = {
-    id: `pho-${Date.now()}`,
-    applicationId,
-    type,
-    fileUrl,
-    thumbnailUrl: thumbnailUrl || fileUrl,
-    fileName: fileName || `${type.toLowerCase()}_${Date.now()}.jpg`,
-    mimeType: mimeType || "image/jpeg",
-    latitude: latitude ? parseFloat(latitude) : null,
-    longitude: longitude ? parseFloat(longitude) : null,
-    capturedAt: capturedAt || new Date().toISOString(),
-    uploadedBy: req.user?.name || "Sales Executive",
-    createdAt: new Date().toISOString()
-  };
-
-  db.storePhotos.push(photo);
-  res.status(201).json({ success: true, data: photo, message: "Photo checklist image uploaded successfully" });
 });
 
-// GET /api/photos/:applicationId
-router.get("/photos/:applicationId", authenticateJWT, (req: AuthenticatedRequest, res: Response) => {
-  const list = db.storePhotos.filter((p) => p.applicationId === req.params.applicationId);
-  res.json({ success: true, count: list.length, data: list });
-});
+// POST /api/stores/photos — photo checklist upload
+router.post(
+  "/photos",
+  authenticateJWT,
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const body = req.body ?? {};
+      const { applicationId, type, fileUrl } = body;
+
+      if (!applicationId || !type || !fileUrl) {
+        throw validationError(
+          "Application ID, photo type and image file URL are required"
+        );
+      }
+
+      const photo = await insertRow("store_photos", {
+        application_id: applicationId,
+        type,
+        file_url: fileUrl,
+        thumbnail_url: body.thumbnailUrl || fileUrl,
+        file_name: body.fileName || `${String(type).toLowerCase()}_${Date.now()}.jpg`,
+        mime_type: body.mimeType || "image/jpeg",
+        latitude: body.latitude ? Number.parseFloat(body.latitude) : null,
+        longitude: body.longitude ? Number.parseFloat(body.longitude) : null,
+        captured_at: body.capturedAt || new Date().toISOString(),
+        uploaded_by: req.user!.userId
+      });
+
+      res.status(201).json({
+        success: true,
+        data: photo,
+        message: "Photo checklist image uploaded successfully"
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// GET /api/stores/photos/:applicationId
+router.get(
+  "/photos/:applicationId",
+  authenticateJWT,
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const { data, error } = await getSupabase()
+        .from("store_photos")
+        .select("*")
+        .eq("application_id", req.params.applicationId)
+        .order("created_at", { ascending: true })
+        .limit(30);
+
+      if (error) throw toApiError(error);
+
+      const photos = camelize<any[]>(data ?? []);
+      res.json({ success: true, count: photos.length, data: photos });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 export default router;

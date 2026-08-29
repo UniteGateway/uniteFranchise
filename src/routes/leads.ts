@@ -1,197 +1,236 @@
 import { Router, Response } from "express";
-import { db } from "../services/store.js";
 import { generateLeadNumber } from "../utils/idGenerator.js";
+import { NotificationService } from "../services/notificationService.js";
+import { getSupabase, toApiError } from "../lib/supabase.js";
+import { camelize, pickSnake } from "../lib/caseMap.js";
+import {
+  listRows,
+  findByIdOrKey,
+  insertRowWithUniqueRetry,
+  notFound,
+  validationError
+} from "../lib/query.js";
 import { authenticateJWT, AuthenticatedRequest } from "../middleware/auth.js";
+import { validateBody, createLeadSchema } from "../middleware/validate.js";
 
 const router = Router();
 
+const SEARCH_COLUMNS = ["lead_number", "name", "phone", "business_name", "city"] as const;
+
+const EDITABLE_FIELDS = [
+  "name",
+  "phone",
+  "whatsapp",
+  "email",
+  "city",
+  "state",
+  "district",
+  "pincode",
+  "businessName",
+  "businessType",
+  "priority",
+  "notes",
+  "potentialScore",
+  "territoryId"
+] as const;
+
 // GET /api/leads
-router.get("/", authenticateJWT, (req: AuthenticatedRequest, res: Response) => {
-  const { status, salespersonId, search, city, state, page = "1", limit = "20", sort = "newest" } = req.query;
+router.get("/", authenticateJWT, async (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const { status, salespersonId, search, city, state, page, limit, sort } = req.query;
 
-  let list = [...db.leads];
+    const result = await listRows("leads", {
+      filters: { status, salesperson_id: salespersonId },
+      ciFilters: { city, state },
+      searchColumns: SEARCH_COLUMNS,
+      searchTerm: search,
+      orderBy: "created_at",
+      ascending: sort === "oldest",
+      page,
+      limit
+    });
 
-  if (status) {
-    list = list.filter((l) => l.status === status);
+    res.json({ success: true, data: result.data, meta: result.meta });
+  } catch (err) {
+    next(err);
   }
-
-  if (salespersonId) {
-    list = list.filter((l) => l.salespersonId === salespersonId);
-  }
-
-  if (city) {
-    list = list.filter((l) => l.city.toLowerCase() === String(city).toLowerCase());
-  }
-
-  if (state) {
-    list = list.filter((l) => l.state.toLowerCase() === String(state).toLowerCase());
-  }
-
-  if (search) {
-    const q = String(search).toLowerCase();
-    list = list.filter(
-      (l) =>
-        l.leadNumber.toLowerCase().includes(q) ||
-        l.name.toLowerCase().includes(q) ||
-        l.phone.includes(q) ||
-        l.businessName?.toLowerCase().includes(q) ||
-        l.city.toLowerCase().includes(q)
-    );
-  }
-
-  if (sort === "newest") {
-    list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }
-
-  const pageNum = parseInt(String(page), 10);
-  const limitNum = parseInt(String(limit), 10);
-  const total = list.length;
-  const paginated = list.slice((pageNum - 1) * limitNum, pageNum * limitNum);
-
-  res.json({
-    success: true,
-    data: paginated,
-    meta: {
-      total,
-      page: pageNum,
-      limit: limitNum,
-      pages: Math.ceil(total / limitNum)
-    }
-  });
 });
 
 // GET /api/leads/:id
-router.get("/:id", authenticateJWT, (req: AuthenticatedRequest, res: Response) => {
-  const lead = db.leads.find((l) => l.id === req.params.id || l.leadNumber === req.params.id);
-  if (!lead) {
-    return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Lead not found" } });
+router.get("/:id", authenticateJWT, async (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const lead = await findByIdOrKey<any>("leads", req.params.id, "lead_number");
+    if (!lead) throw notFound("Lead");
+
+    const supabase = getSupabase();
+    const [history, followUps] = await Promise.all([
+      supabase
+        .from("lead_status_history")
+        .select("*")
+        .eq("lead_id", lead.id)
+        .order("created_at", { ascending: true })
+        .limit(100),
+      supabase
+        .from("follow_ups")
+        .select("*")
+        .eq("lead_id", lead.id)
+        .order("scheduled_at", { ascending: true })
+        .limit(100)
+    ]);
+
+    if (history.error) throw toApiError(history.error);
+    if (followUps.error) throw toApiError(followUps.error);
+
+    res.json({
+      success: true,
+      data: {
+        ...lead,
+        history: camelize(history.data ?? []),
+        followUps: camelize(followUps.data ?? [])
+      }
+    });
+  } catch (err) {
+    next(err);
   }
-
-  const history = db.leadStatusHistory.filter((h) => h.leadId === lead.id);
-  const followUps = db.followUps.filter((f) => f.leadId === lead.id);
-
-  res.json({ success: true, data: { ...lead, history, followUps } });
 });
 
 // POST /api/leads
-router.post("/", authenticateJWT, (req: AuthenticatedRequest, res: Response) => {
-  const { name, phone, whatsapp, email, city, state, district, pincode, businessName, businessType, source, priority, notes } = req.body;
+router.post(
+  "/",
+  authenticateJWT,
+  validateBody(createLeadSchema),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const { name, phone, city, state } = req.body ?? {};
 
-  if (!name || !phone || !city || !state) {
-    return res.status(400).json({
-      success: false,
-      error: { code: "VALIDATION_ERROR", message: "Name, phone, city and state are required" }
+    if (!name || !phone || !city || !state) {
+      throw validationError("Name, phone, city and state are required");
+    }
+
+    const body = req.body ?? {};
+
+    const lead = await insertRowWithUniqueRetry<any>("leads", () => ({
+      lead_number: generateLeadNumber(),
+      source: body.source || "FIELD_VISIT",
+      name,
+      phone,
+      whatsapp: body.whatsapp || phone,
+      email: body.email || null,
+      city,
+      state,
+      district: body.district || city,
+      pincode: body.pincode || null,
+      business_name: body.businessName || null,
+      business_type: body.businessType || "ELECTRICAL_STORE",
+      // The lead belongs to whoever captured it; it is never taken from the body.
+      salesperson_id: req.user!.userId,
+      territory_id: body.territoryId || null,
+      status: body.status || "NEW",
+      priority: body.priority || "MEDIUM",
+      notes: body.notes || null,
+      potential_score: Number.parseInt(String(body.potentialScore ?? 75), 10) || 75
+    }));
+
+    const { error: historyError } = await getSupabase().from("lead_status_history").insert({
+      lead_id: lead.id,
+      from_status: null,
+      to_status: lead.status,
+      changed_by: req.user!.userId,
+      changed_by_name: req.user!.name,
+      notes: "Lead captured via field app"
     });
+    if (historyError) throw toApiError(historyError);
+
+    // Welcomes the prospect and gives the capturing executive an in-app record.
+    NotificationService.dispatch({
+      userId: req.user!.userId,
+      recipientPhone: lead.whatsapp || lead.phone,
+      recipientName: lead.name,
+      title: `Lead ${lead.leadNumber} captured`,
+      message: `${lead.name} (${lead.city}) was added to your pipeline.`,
+      channels: ["IN_APP", "WHATSAPP"],
+      type: "LEAD_ASSIGNED",
+      referenceId: lead.id,
+      metadata: { leadNumber: lead.leadNumber, city: lead.city }
+    });
+
+    res.status(201).json({
+      success: true,
+      data: lead,
+      message: `Lead ${lead.leadNumber} created successfully`
+    });
+  } catch (err) {
+    next(err);
   }
-
-  const leadNumber = generateLeadNumber();
-  const newLead = {
-    id: `lead-${Date.now()}`,
-    leadNumber,
-    source: source || "FIELD_VISIT",
-    name,
-    phone,
-    whatsapp: whatsapp || phone,
-    email: email || null,
-    city,
-    state,
-    district: district || city,
-    pincode: pincode || null,
-    businessName: businessName || null,
-    businessType: businessType || "ELECTRICAL_STORE",
-    salespersonId: req.user?.userId || "usr-salesexec",
-    territoryId: req.body.territoryId || null,
-    status: req.body.status || "NEW",
-    priority: priority || "MEDIUM",
-    notes: notes || null,
-    potentialScore: req.body.potentialScore || 75,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  };
-
-  db.leads.unshift(newLead);
-
-  // Initial audit history
-  db.leadStatusHistory.push({
-    id: `hist-${Date.now()}`,
-    leadId: newLead.id,
-    fromStatus: null,
-    toStatus: newLead.status,
-    changedBy: req.user?.name || "Sales Executive",
-    notes: "Lead captured via field app",
-    createdAt: new Date().toISOString()
-  });
-
-  res.status(201).json({
-    success: true,
-    data: newLead,
-    message: `Lead ${leadNumber} created successfully`
-  });
 });
 
 // PATCH /api/leads/:id
-router.patch("/:id", authenticateJWT, (req: AuthenticatedRequest, res: Response) => {
-  const lead = db.leads.find((l) => l.id === req.params.id);
-  if (!lead) {
-    return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Lead not found" } });
-  }
+router.patch("/:id", authenticateJWT, async (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const updates = pickSnake(req.body ?? {}, EDITABLE_FIELDS);
 
-  const fields = ["name", "phone", "whatsapp", "email", "city", "state", "district", "pincode", "businessName", "businessType", "priority", "notes", "potentialScore"];
-  fields.forEach((f) => {
-    if (req.body[f] !== undefined) {
-      (lead as any)[f] = req.body[f];
+    if (Object.keys(updates).length === 0) {
+      throw validationError("No editable fields supplied");
     }
-  });
 
-  lead.updatedAt = new Date().toISOString();
-  res.json({ success: true, data: lead, message: "Lead details updated" });
+    const { data, error } = await getSupabase()
+      .from("leads")
+      .update(updates)
+      .eq("id", req.params.id)
+      .select()
+      .maybeSingle();
+
+    if (error) throw toApiError(error);
+    if (!data) throw notFound("Lead");
+
+    res.json({ success: true, data: camelize(data), message: "Lead updated" });
+  } catch (err) {
+    next(err);
+  }
 });
 
-// POST /api/leads/:id/assign
-router.post("/:id/assign", authenticateJWT, (req: AuthenticatedRequest, res: Response) => {
-  const lead = db.leads.find((l) => l.id === req.params.id);
-  if (!lead) {
-    return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Lead not found" } });
+// PATCH /api/leads/:id/status
+router.patch(
+  "/:id/status",
+  authenticateJWT,
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const { status, notes } = req.body ?? {};
+      if (!status) throw validationError("Status is required");
+
+      const supabase = getSupabase();
+
+      const existing = await findByIdOrKey<any>("leads", req.params.id, "lead_number");
+      if (!existing) throw notFound("Lead");
+
+      const { data, error } = await supabase
+        .from("leads")
+        .update({ status })
+        .eq("id", existing.id)
+        .select()
+        .single();
+
+      if (error) throw toApiError(error);
+
+      const { error: historyError } = await supabase.from("lead_status_history").insert({
+        lead_id: existing.id,
+        from_status: existing.status,
+        to_status: status,
+        changed_by: req.user!.userId,
+        changed_by_name: req.user!.name,
+        notes: notes || null
+      });
+      if (historyError) throw toApiError(historyError);
+
+      res.json({
+        success: true,
+        data: camelize(data),
+        message: `Lead status changed to ${status}`
+      });
+    } catch (err) {
+      next(err);
+    }
   }
-
-  const { salespersonId } = req.body;
-  if (!salespersonId) {
-    return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Salesperson ID required" } });
-  }
-
-  lead.salespersonId = salespersonId;
-  lead.updatedAt = new Date().toISOString();
-
-  res.json({ success: true, data: lead, message: "Lead assigned successfully" });
-});
-
-// POST /api/leads/:id/status
-router.post("/:id/status", authenticateJWT, (req: AuthenticatedRequest, res: Response) => {
-  const lead = db.leads.find((l) => l.id === req.params.id);
-  if (!lead) {
-    return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Lead not found" } });
-  }
-
-  const { status, notes } = req.body;
-  if (!status) {
-    return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Status is required" } });
-  }
-
-  const fromStatus = lead.status;
-  lead.status = status;
-  lead.updatedAt = new Date().toISOString();
-
-  db.leadStatusHistory.push({
-    id: `hist-${Date.now()}`,
-    leadId: lead.id,
-    fromStatus,
-    toStatus: status,
-    changedBy: req.user?.name || "User",
-    notes: notes || `Status updated from ${fromStatus} to ${status}`,
-    createdAt: new Date().toISOString()
-  });
-
-  res.json({ success: true, data: lead, message: `Lead status changed to ${status}` });
-});
+);
 
 export default router;

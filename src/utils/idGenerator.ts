@@ -1,36 +1,37 @@
+import crypto from "node:crypto";
+
+/**
+ * Business-facing numbers. Six decimal digits collide almost surely at ~10k rows
+ * (birthday bound); 8 hex bytes is 4e9 and stays unique with a unique-index retry.
+ */
+function token(bytes = 4): string {
+  return crypto.randomBytes(bytes).toString("hex").toUpperCase();
+}
+
 export function generateLeadNumber(): string {
-  const year = new Date().getFullYear();
-  const randomDigits = Math.floor(100000 + Math.random() * 900000);
-  return `US-LD-${year}-${randomDigits}`;
+  return `US-LD-${new Date().getFullYear()}-${token()}`;
 }
 
 export function generateApplicationNumber(): string {
-  const year = new Date().getFullYear();
-  const randomDigits = Math.floor(100000 + Math.random() * 900000);
-  return `US-FR-${year}-${randomDigits}`;
+  return `US-FR-${new Date().getFullYear()}-${token()}`;
 }
 
 export function generateFranchiseNumber(): string {
-  const randomDigits = Math.floor(100000 + Math.random() * 900000);
-  return `US-FRANCHISE-${randomDigits}`;
+  return `US-FRANCHISE-${token()}`;
 }
 
 export function generateTicketNumber(): string {
-  const randomDigits = Math.floor(100000 + Math.random() * 900000);
-  return `US-TKT-${randomDigits}`;
+  return `US-TKT-${token()}`;
 }
 
 export function generateQuotationNumber(): string {
-  const randomDigits = Math.floor(100000 + Math.random() * 900000);
-  return `US-QT-${randomDigits}`;
+  return `US-QT-${token()}`;
 }
 
 export function generateOrderNumber(): string {
-  const randomDigits = Math.floor(100000 + Math.random() * 900000);
-  return `US-ORD-${randomDigits}`;
+  return `US-ORD-${token()}`;
 }
 
 export function generateServiceNumber(): string {
-  const randomDigits = Math.floor(100000 + Math.random() * 900000);
-  return `US-SVC-${randomDigits}`;
+  return `US-SVC-${token()}`;
 }

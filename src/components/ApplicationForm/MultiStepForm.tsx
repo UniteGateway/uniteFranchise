@@ -8,7 +8,10 @@ import { Step5Investment } from "./Step5Investment";
 import { Step6PotentialTerritory } from "./Step6PotentialTerritory";
 import { Step7SalesAssessment } from "./Step7SalesAssessment";
 import { Step8ReviewSubmit } from "./Step8ReviewSubmit";
-import { FileSpreadsheet, CheckCircle2, Sparkles, RotateCcw } from "lucide-react";
+import { RotateCcw, TriangleAlert } from "lucide-react";
+import { api, ApiError, type ApiEnvelope } from "../../lib/api";
+import { PHOTO_TYPE_BY_SLOT, type ApiApplication } from "../../lib/adapters";
+import { ConfirmDialog } from "../ui/primitives";
 
 interface MultiStepFormProps {
   onSuccessSubmit: (app: FranchiseApplication) => void;
@@ -19,10 +22,12 @@ interface MultiStepFormProps {
 export const MultiStepForm: React.FC<MultiStepFormProps> = ({
   onSuccessSubmit,
   onSelectView,
-  initialData
+  initialData,
 }) => {
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
 
   const [formData, setFormData] = useState<FranchiseApplication>(() => {
     // Try restoring draft from localStorage
@@ -52,7 +57,7 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
         state: "Rajasthan",
         pinCode: "",
         mobileVerified: false,
-        ...initialData?.applicant
+        ...initialData?.applicant,
       },
       business: {
         businessName: "",
@@ -66,7 +71,7 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
         existingDealerships: "",
         numberOfEmployees: "3 Staff",
         customerBaseEstimate: "150 monthly repeat clients",
-        ...initialData?.business
+        ...initialData?.business,
       },
       store: {
         storeAddress: "",
@@ -76,10 +81,10 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
         storageAreaSqFt: 250,
         parkingAvailable: true,
         numberOfFloors: 1,
-        ...initialData?.store
+        ...initialData?.store,
       },
       photos: {
-        ...initialData?.photos
+        ...initialData?.photos,
       },
       investment: {
         investmentRange: "₹10–25 Lakhs",
@@ -88,7 +93,7 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
         expectedMonthlyInvestment: "₹1.5 Lakhs",
         financingRequired: false,
         loanAssistanceRequested: false,
-        ...initialData?.investment
+        ...initialData?.investment,
       },
       potential: {
         monthlyCustomersServed: "100–250",
@@ -97,7 +102,7 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
         hasInstallationTechnicians: false,
         hasDeliveryVehicle: true,
         hasSolarExperience: false,
-        ...initialData?.potential
+        ...initialData?.potential,
       },
       territory: {
         preferredCity: "",
@@ -106,7 +111,7 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
         preferredTerritoryArea: "",
         nearbyTowns: "",
         existingUniteFranchiseKnown: false,
-        ...initialData?.territory
+        ...initialData?.territory,
       },
       salesAssessment: {
         leadSource: "Field Shop Visit",
@@ -123,14 +128,17 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
         recommendedFranchiseLevel: "Standard Partner",
         salespersonRemarks: "Good prospect with active store footprint.",
         totalScore: 80,
-        ...initialData?.salesAssessment
-      }
+        ...initialData?.salesAssessment,
+      },
     };
   });
 
   // Save draft locally on edit
   useEffect(() => {
-    localStorage.setItem("unite_solar_application_draft", JSON.stringify(formData));
+    localStorage.setItem(
+      "unite_solar_application_draft",
+      JSON.stringify(formData),
+    );
   }, [formData]);
 
   const stepsList = [
@@ -141,105 +149,206 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
     { num: 5, name: "Investment" },
     { num: 6, name: "Potential" },
     { num: 7, name: "Assessment" },
-    { num: 8, name: "Review & Submit" }
+    { num: 8, name: "Review & Submit" },
   ];
 
   const handleFinalSubmit = async () => {
     setIsSubmitting(true);
+    setSubmitError(null);
+
     const finalApp: FranchiseApplication = {
       ...formData,
       status: "Application Submitted",
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
     };
 
     try {
-      await fetch("/api/applications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(finalApp)
+      // The API expects applicant/business/store objects with its own field names, not
+      // the form's view model. Posting formData verbatim (as this did before) failed
+      // validation on the very first field, and the error was swallowed.
+      const response = await api.post<ApiEnvelope<ApiApplication>>(
+        "/api/applications",
+        {
+          applicant: {
+            fullName: finalApp.applicant.fullName,
+            mobile: finalApp.applicant.mobileNumber,
+            whatsapp:
+              finalApp.applicant.whatsAppNumber ||
+              finalApp.applicant.mobileNumber,
+            email: finalApp.applicant.email,
+            dateOfBirth: finalApp.applicant.dateOfBirth || null,
+            address: finalApp.applicant.residentialAddress,
+            city: finalApp.applicant.city,
+            district: finalApp.territory.district || finalApp.applicant.city,
+            state: finalApp.applicant.state,
+            pincode: finalApp.applicant.pinCode,
+          },
+          business: {
+            businessName: finalApp.business.businessName,
+            businessType: finalApp.business.businessType
+              .toUpperCase()
+              .replace(/\s+/g, "_"),
+            yearsInBusiness: finalApp.business.yearsInBusiness,
+            annualTurnoverRange: finalApp.business.annualTurnoverRange,
+            monthlyCustomerRange: finalApp.potential.monthlyCustomersServed,
+            solarExperience: finalApp.potential.hasSolarExperience
+              ? "DEALER"
+              : "None",
+            employeeCount: finalApp.business.numberOfEmployees,
+            existingDealerships: finalApp.business.existingDealerships,
+            gstAvailable: finalApp.business.gstAvailable,
+            gstNumber: finalApp.business.gstNumber || null,
+            panAvailable: finalApp.business.panAvailable,
+            panNumber: finalApp.business.panNumber || null,
+          },
+          store: {
+            address: finalApp.store.storeAddress,
+            city: finalApp.applicant.city,
+            district: finalApp.territory.district || finalApp.applicant.city,
+            state: finalApp.applicant.state,
+            pincode: finalApp.applicant.pinCode,
+            latitude: finalApp.store.latitude,
+            longitude: finalApp.store.longitude,
+            areaSqFt: finalApp.store.storeAreaSqFt,
+            frontage: `${finalApp.store.frontageFt} ft`,
+            storageArea: `${finalApp.store.storageAreaSqFt} sq ft`,
+            parkingAvailable: finalApp.store.parkingAvailable,
+            floorCount: finalApp.store.numberOfFloors,
+            ownershipType: finalApp.store.ownershipType.toUpperCase(),
+            googleMapsUrl: finalApp.store.googleMapsUrl || null,
+          },
+          investmentCapacity: finalApp.investment.investmentRange,
+          financingRequired: finalApp.investment.financingRequired,
+          loanAssistanceRequired: finalApp.investment.loanAssistanceRequested,
+          territoryId: finalApp.territory.territoryId || undefined,
+          photos: (
+            Object.entries(finalApp.photos) as Array<
+              [keyof typeof PHOTO_TYPE_BY_SLOT, (typeof finalApp.photos)[keyof typeof finalApp.photos]]
+            >
+          )
+            .filter(([, photo]) => Boolean(photo?.dataUrl))
+            .map(([slot, photo]) => ({
+              type: PHOTO_TYPE_BY_SLOT[slot],
+              fileUrl: photo!.dataUrl as string,
+              fileName: `${slot}.jpg`,
+              capturedAt: photo!.timestamp,
+            })),
+          scoringCriteria: {
+            hasSalesStaff: finalApp.potential.hasSalesStaff,
+            hasTechnicians: finalApp.potential.hasInstallationTechnicians,
+            readyForFranchiseFee: finalApp.investment.franchiseFeeReadiness,
+          },
+        },
+        { anonymous: true },
+      );
+
+      // The draft is only cleared once the server has confirmed the write, so a failed
+      // submission does not lose the applicant's work.
+      localStorage.removeItem("unite_solar_application_draft");
+
+      onSuccessSubmit({
+        ...finalApp,
+        id: response.data.id,
+        createdAt: response.data.createdAt,
+        updatedAt: response.data.updatedAt,
+        salesAssessment: finalApp.salesAssessment
+          ? {
+              ...finalApp.salesAssessment,
+              totalScore: response.data.potentialScore,
+            }
+          : finalApp.salesAssessment,
       });
-    } catch (e) {
-      // offline fallback
+    } catch (err) {
+      setSubmitError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not reach the server. Your draft has been kept — please try again.",
+      );
     } finally {
       setIsSubmitting(false);
-      localStorage.removeItem("unite_solar_application_draft");
-      onSuccessSubmit(finalApp);
     }
   };
 
-  const handleResetForm = () => {
-    if (confirm("Reset current application draft?")) {
-      localStorage.removeItem("unite_solar_application_draft");
-      window.location.reload();
-    }
+  // Asks via an in-app dialog; performResetForm does the work once confirmed.
+  const handleResetForm = () => setResetConfirmOpen(true);
+
+  const performResetForm = () => {
+    setResetConfirmOpen(false);
+    localStorage.removeItem("unite_solar_application_draft");
+    window.location.reload();
   };
 
   return (
-    <div className="bg-slate-50 min-h-screen py-10 px-4">
-      <div className="container mx-auto max-w-4xl space-y-8">
-        
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+    <div className="min-h-screen bg-[var(--ground)] py-10 px-4 sm:py-14">
+      <div className="relative mx-auto max-w-[840px] space-y-6">
+        <div className="flex flex-col gap-4 border-b border-[var(--ink)] pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="text-[10px] font-bold text-emerald-700 uppercase bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-              Unite Solar Onboarding Engine
-            </span>
-            <h1 className="text-2xl font-black text-slate-900 mt-1">Franchise Application Form</h1>
-            <p className="text-xs text-slate-500">Draft ID: {formData.id} • Auto-saved locally</p>
+            <p className="eyebrow mb-3 flex items-center gap-2">
+              <span
+                className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)]"
+                aria-hidden="true"
+              />
+              Franchise application
+            </p>
+            <h1 className="font-display text-[clamp(1.7rem,3.5vw,2.35rem)] leading-[1.05] text-[var(--ink)]">
+              Eight steps. No account yet.
+            </h1>
+            <p className="mt-2 text-[13.5px] text-[var(--ink-3)]">
+              Draft {formData.id} · saved in this browser until you submit
+            </p>
           </div>
 
           <button
             type="button"
             onClick={handleResetForm}
-            className="text-xs font-bold text-slate-500 hover:text-slate-800 flex items-center gap-1 bg-slate-100 px-3 py-1.5 rounded-lg"
+            className="inline-flex h-10 items-center gap-1.5 rounded-[var(--r)] border border-[var(--line-strong)] px-3 text-[13px] font-medium text-[var(--ink-2)] hover:bg-[var(--surface)]"
           >
-            <RotateCcw className="w-3.5 h-3.5" /> Clear Draft
+            <RotateCcw className="h-3.5 w-3.5" /> Clear draft
           </button>
         </div>
 
-        {/* PROGRESS STEP INDICATOR BAR */}
-        <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm overflow-x-auto">
-          <div className="flex items-center justify-between min-w-max gap-2 px-2">
-            {stepsList.map((step, idx) => {
+        {/* Wraps rather than scrolling: at common widths the eighth step was clipped
+            mid-word with no scroll affordance, which reads as broken, not scrollable. */}
+        <div className="rounded-[var(--r)] border border-[var(--line)] bg-[var(--surface)] p-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {stepsList.map((step) => {
               const isDone = currentStep > step.num;
               const isCurrent = currentStep === step.num;
 
               return (
-                <React.Fragment key={step.num}>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentStep(step.num)}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition ${
-                      isCurrent
-                        ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-                        : isDone
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                    }`}
-                  >
-                    <span className={`w-5 h-5 rounded-full text-[10px] flex items-center justify-center ${
-                      isCurrent ? "bg-white text-emerald-800 font-extrabold" : isDone ? "bg-emerald-600 text-white" : "bg-slate-300 text-slate-700"
-                    }`}>
-                      {isDone ? "✓" : step.num}
-                    </span>
-                    <span>{step.name}</span>
-                  </button>
-
-                  {idx < stepsList.length - 1 && (
-                    <div className={`w-4 h-0.5 ${currentStep > step.num ? "bg-emerald-500" : "bg-slate-200"}`} />
-                  )}
-                </React.Fragment>
+                <button
+                  key={step.num}
+                  type="button"
+                  onClick={() => setCurrentStep(step.num)}
+                  className={`flex items-center gap-2 rounded-[var(--r-sm)] px-2.5 py-1.5 text-[12.5px] font-medium transition ${
+                    isCurrent
+                      ? "bg-[var(--navy)] text-white"
+                      : isDone
+                        ? "bg-[var(--navy-50)] text-[var(--navy)]"
+                        : "text-[var(--ink-3)] hover:bg-[var(--surface-inset)]"
+                  }`}
+                >
+                  <span className="numeral text-[11px] opacity-80">
+                    {isDone ? "✓" : String(step.num).padStart(2, "0")}
+                  </span>
+                  <span>{step.name}</span>
+                </button>
               );
             })}
           </div>
         </div>
 
         {/* STEP CONTENT CONTAINER */}
-        <div className="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xl">
+        <div className="rounded-[var(--r)] border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-10">
           {currentStep === 1 && (
             <Step1Profile
               data={formData.applicant}
-              onChange={(upd) => setFormData({ ...formData, applicant: { ...formData.applicant, ...upd } })}
+              onChange={(upd) =>
+                setFormData({
+                  ...formData,
+                  applicant: { ...formData.applicant, ...upd },
+                })
+              }
               onNext={() => setCurrentStep(2)}
             />
           )}
@@ -247,7 +356,12 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
           {currentStep === 2 && (
             <Step2Business
               data={formData.business}
-              onChange={(upd) => setFormData({ ...formData, business: { ...formData.business, ...upd } })}
+              onChange={(upd) =>
+                setFormData({
+                  ...formData,
+                  business: { ...formData.business, ...upd },
+                })
+              }
               onNext={() => setCurrentStep(3)}
               onPrev={() => setCurrentStep(1)}
             />
@@ -256,7 +370,12 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
           {currentStep === 3 && (
             <Step3Store
               data={formData.store}
-              onChange={(upd) => setFormData({ ...formData, store: { ...formData.store, ...upd } })}
+              onChange={(upd) =>
+                setFormData({
+                  ...formData,
+                  store: { ...formData.store, ...upd },
+                })
+              }
               onNext={() => setCurrentStep(4)}
               onPrev={() => setCurrentStep(2)}
             />
@@ -265,7 +384,9 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
           {currentStep === 4 && (
             <Step4Photos
               data={formData.photos}
-              onChange={(updPhotos) => setFormData({ ...formData, photos: updPhotos })}
+              onChange={(updPhotos) =>
+                setFormData({ ...formData, photos: updPhotos })
+              }
               onNext={() => setCurrentStep(5)}
               onPrev={() => setCurrentStep(3)}
             />
@@ -274,7 +395,12 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
           {currentStep === 5 && (
             <Step5Investment
               data={formData.investment}
-              onChange={(upd) => setFormData({ ...formData, investment: { ...formData.investment, ...upd } })}
+              onChange={(upd) =>
+                setFormData({
+                  ...formData,
+                  investment: { ...formData.investment, ...upd },
+                })
+              }
               onNext={() => setCurrentStep(6)}
               onPrev={() => setCurrentStep(4)}
             />
@@ -284,8 +410,18 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
             <Step6PotentialTerritory
               potentialData={formData.potential}
               territoryData={formData.territory}
-              onPotentialChange={(upd) => setFormData({ ...formData, potential: { ...formData.potential, ...upd } })}
-              onTerritoryChange={(upd) => setFormData({ ...formData, territory: { ...formData.territory, ...upd } })}
+              onPotentialChange={(upd) =>
+                setFormData({
+                  ...formData,
+                  potential: { ...formData.potential, ...upd },
+                })
+              }
+              onTerritoryChange={(upd) =>
+                setFormData({
+                  ...formData,
+                  territory: { ...formData.territory, ...upd },
+                })
+              }
               onNext={() => setCurrentStep(7)}
               onPrev={() => setCurrentStep(5)}
             />
@@ -294,24 +430,55 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
           {currentStep === 7 && (
             <Step7SalesAssessment
               data={formData.salesAssessment!}
-              onChange={(upd) => setFormData({ ...formData, salesAssessment: upd })}
+              onChange={(upd) =>
+                setFormData({ ...formData, salesAssessment: upd })
+              }
               onNext={() => setCurrentStep(8)}
               onPrev={() => setCurrentStep(6)}
             />
           )}
 
           {currentStep === 8 && (
-            <Step8ReviewSubmit
-              application={formData}
-              onAgreeChange={(agreed) => setFormData({ ...formData, termsAgreed: agreed })}
-              onSubmit={handleFinalSubmit}
-              onPrev={() => setCurrentStep(7)}
-              isSubmitting={isSubmitting}
-            />
+            <>
+              {submitError && (
+                <div
+                  role="alert"
+                  className="mb-4 flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3"
+                >
+                  <TriangleAlert
+                    className="mt-0.5 h-5 w-5 shrink-0 text-red-500"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-red-800">
+                      Your application was not submitted
+                    </p>
+                    <p className="mt-0.5 text-xs text-red-700">{submitError}</p>
+                  </div>
+                </div>
+              )}
+              <Step8ReviewSubmit
+                application={formData}
+                onAgreeChange={(agreed) =>
+                  setFormData({ ...formData, termsAgreed: agreed })
+                }
+                onSubmit={handleFinalSubmit}
+                onPrev={() => setCurrentStep(7)}
+                isSubmitting={isSubmitting}
+              />
+            </>
           )}
         </div>
-
       </div>
+      <ConfirmDialog
+        open={resetConfirmOpen}
+        title="Reset this application draft?"
+        description="Everything entered so far is cleared and the form starts again from step 1. This cannot be undone."
+        confirmLabel="Reset draft"
+        tone="danger"
+        onConfirm={performResetForm}
+        onCancel={() => setResetConfirmOpen(false)}
+      />
     </div>
   );
 };

@@ -1,142 +1,169 @@
 import React, { useState } from "react";
 import { ViewMode } from "../types";
-import { CheckCircle2, Building2, Store, Sparkles, ArrowRight, ShieldCheck, UserCheck } from "lucide-react";
+import { Check } from "lucide-react";
+import {
+  GhostCta,
+  LandingContainer,
+  LandingHeader,
+  LandingSection,
+  PrimaryCta,
+} from "./ui/landing";
 
 interface StoreEligibilityProps {
   onSelectView: (view: ViewMode) => void;
 }
 
-export const StoreEligibility: React.FC<StoreEligibilityProps> = ({ onSelectView }) => {
-  const [hasExistingShop, setHasExistingShop] = useState<boolean>(true);
-  const [selectedCriteria, setSelectedCriteria] = useState<string[]>([
-    "Existing shop/business",
-    "Good local market presence",
-    "Suitable store location",
-    "Customer network",
-    "Investment capacity"
-  ]);
+const criteriaList = [
+  {
+    title: "Existing shop / business owner",
+    desc: "Preferred: electrical, hardware, inverter, pump or appliance dealers",
+  },
+  {
+    title: "Good local market presence",
+    desc: "An established name in the town or commercial market",
+  },
+  {
+    title: "Suitable store location & frontage",
+    desc: "A shop customers can walk into, with a board that can take the brand",
+  },
+  {
+    title: "Active customer network",
+    desc: "Footfall or contractor contacts already buying energy products",
+  },
+  {
+    title: "Planned investment capacity",
+    desc: "Licence fee plus working capital — we size this with you, not against a maximum",
+  },
+  {
+    title: "Basic business infrastructure",
+    desc: "Counter, phone or computer, some storage, and staff",
+  },
+  {
+    title: "Interest in renewable energy",
+    desc: "Willingness to sell rooftop solar, inverters and EV charging",
+  },
+  {
+    title: "Ability to develop local sales",
+    desc: "Customer visits and local marketing, not a passive counter",
+  },
+];
 
-  const criteriaList = [
-    { title: "Existing shop / business owner", desc: "Preferred partner profile (Electrical, Hardware, Inverters, etc.)" },
-    { title: "Good local market presence", desc: "Established reputation in your town or commercial market" },
-    { title: "Suitable store location & frontage", desc: "Easily accessible retail shop or commercial premises" },
-    { title: "Active customer network", desc: "Existing footfall or contractor contacts looking for energy products" },
-    { title: "Planned investment capacity", desc: "Capacity to handle ₹5 Lakhs franchise fee & working capital" },
-    { title: "Basic business infrastructure", desc: "Store counter, computer/smartphone, storage space & staff" },
-    { title: "Interest in renewable energy", desc: "Enthusiasm to promote solar rooftop, inverters & EV charging" },
-    { title: "Ability to develop local sales", desc: "Willingness to handle customer visits and local marketing" }
-  ];
+export const StoreEligibility: React.FC<StoreEligibilityProps> = ({
+  onSelectView,
+}) => {
+  const [hasExistingShop, setHasExistingShop] = useState(true);
+  const [selected, setSelected] = useState<string[]>(
+    criteriaList.slice(0, 5).map((c) => c.title),
+  );
 
-  const toggleCriteria = (item: string) => {
-    if (selectedCriteria.includes(item)) {
-      setSelectedCriteria(selectedCriteria.filter((c) => c !== item));
-    } else {
-      setSelectedCriteria([...selectedCriteria, item]);
-    }
+  const toggle = (title: string) => {
+    setSelected((prev) =>
+      prev.includes(title) ? prev.filter((c) => c !== title) : [...prev, title],
+    );
   };
 
-  const score = Math.round((selectedCriteria.length / criteriaList.length) * 100);
+  const score = Math.round((selected.length / criteriaList.length) * 100);
 
   return (
-    <div className="bg-slate-50 py-12 px-4">
-      <div className="container mx-auto max-w-4xl space-y-8">
-        
-        {/* Header */}
-        <div className="text-center space-y-3">
-          <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider">
-            Eligibility Checklist
-          </span>
-          <h2 className="text-3xl font-black text-slate-900">Store Eligibility Diagnostic</h2>
-          <p className="text-slate-600 text-xs sm:text-sm">
-            Check your business readiness to become an authorised Unite Solar franchise.
-          </p>
+    <LandingSection>
+      <LandingContainer>
+        <LandingHeader
+          kicker="Store readiness"
+          title={
+            <>
+              A short check
+              <br />
+              before you apply.
+            </>
+          }
+          lead="Existing shop owners are preferred. New entrepreneurs can still apply — HQ will tell you what is missing."
+        />
+
+        <div className="mb-6 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setHasExistingShop(true)}
+            className={`h-10 rounded-[var(--r)] px-4 text-[13.5px] font-medium transition-colors ${
+              hasExistingShop
+                ? "bg-[var(--navy)] text-white"
+                : "border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--surface-inset)]"
+            }`}
+          >
+            Existing business
+          </button>
+          <button
+            type="button"
+            onClick={() => setHasExistingShop(false)}
+            className={`h-10 rounded-[var(--r)] px-4 text-[13.5px] font-medium transition-colors ${
+              !hasExistingShop
+                ? "bg-[var(--navy)] text-white"
+                : "border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--surface-inset)]"
+            }`}
+          >
+            New entrepreneur
+          </button>
         </div>
 
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-6">
-          
-          {/* Owner Type Selector */}
-          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">Select Applicant Profile:</h3>
-              <p className="text-xs text-slate-500">Existing business owners are preferred, but ambitious new entrepreneurs can also apply.</p>
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setHasExistingShop(true)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
-                  hasExistingShop ? "bg-emerald-600 text-white shadow-xs" : "bg-slate-200 text-slate-700"
-                }`}
-              >
-                Existing Business Owner
-              </button>
-              <button
-                onClick={() => setHasExistingShop(false)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
-                  !hasExistingShop ? "bg-emerald-600 text-white shadow-xs" : "bg-slate-200 text-slate-700"
-                }`}
-              >
-                New Entrepreneur
-              </button>
-            </div>
-          </div>
-
-          {/* Criteria Checklist */}
-          <div className="space-y-3">
-            <h3 className="font-bold text-slate-900 text-sm">Select all that apply to your business:</h3>
-            <div className="grid sm:grid-cols-2 gap-3">
-              {criteriaList.map((item, idx) => {
-                const isSelected = selectedCriteria.includes(item.title);
-                return (
-                  <div
-                    key={idx}
-                    onClick={() => toggleCriteria(item.title)}
-                    className={`p-4 rounded-2xl border transition cursor-pointer flex items-start gap-3 ${
-                      isSelected
-                        ? "bg-emerald-50/80 border-emerald-500 text-emerald-900"
-                        : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+        <ul className="grid gap-px overflow-hidden rounded-[var(--r)] border border-[var(--line)] bg-[var(--line)] sm:grid-cols-2">
+          {criteriaList.map((item) => {
+            const on = selected.includes(item.title);
+            return (
+              <li key={item.title}>
+                <button
+                  type="button"
+                  onClick={() => toggle(item.title)}
+                  aria-pressed={on}
+                  className={`flex h-full w-full items-start gap-3 bg-[var(--surface)] p-5 text-left transition-colors ${
+                    on ? "bg-[var(--navy-50)]" : "hover:bg-[var(--surface-2)]"
+                  }`}
+                >
+                  <span
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] border ${
+                      on
+                        ? "border-[var(--navy)] bg-[var(--navy)] text-white"
+                        : "border-[var(--line-strong)] bg-[var(--surface)]"
                     }`}
+                    aria-hidden="true"
                   >
-                    <div className={`p-1 rounded-lg mt-0.5 ${isSelected ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-500"}`}>
-                      <CheckCircle2 className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-xs sm:text-sm">{item.title}</h4>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{item.desc}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                    {on && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                  </span>
+                  <span>
+                    <span className="block text-[14px] font-medium text-[var(--ink)]">
+                      {item.title}
+                    </span>
+                    <span className="mt-0.5 block text-[12.5px] text-[var(--ink-3)]">
+                      {item.desc}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="mt-8 flex flex-col gap-5 border-t border-[var(--ink)] pt-6 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="numeral text-[36px] leading-none text-[var(--navy)]">
+              {score}%
+            </p>
+            <p className="mt-2 max-w-[42ch] text-[13.5px] leading-relaxed text-[var(--ink-2)]">
+              {score >= 60
+                ? hasExistingShop
+                  ? "This profile is a strong fit. Submit the application and HQ will take it from there."
+                  : "A workable starting point. HQ will still want a store plan and investment capacity on the form."
+                : "You can still apply. The franchise team will say what needs to be in place before a licence is issued."}
+            </p>
           </div>
-
-          {/* Diagnostic Result */}
-          <div className="p-6 bg-slate-900 text-white rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-2xl font-black text-emerald-400">{score}% Eligibility Score</span>
-                <span className="text-xs bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded">
-                  {score >= 60 ? "High Qualification" : "Moderate Qualification"}
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 mt-1">
-                {score >= 60
-                  ? "Your business profile is highly suitable for a Unite Solar franchise partner."
-                  : "You can proceed with application. Our franchise team will assist in fulfilling requirements."}
-              </p>
-            </div>
-
-            <button
-              onClick={() => onSelectView("apply")}
-              className="bg-[#FF5D00] hover:bg-orange-600 text-white px-6 py-3.5 rounded-xl font-bold text-xs uppercase tracking-wider shadow-md transition flex items-center gap-2 whitespace-nowrap"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>PROCEED TO APPLICATION</span>
-            </button>
+          <div className="flex flex-wrap gap-2">
+            <GhostCta onClick={() => onSelectView("calculator")}>
+              Run the numbers
+            </GhostCta>
+            <PrimaryCta onClick={() => onSelectView("apply")}>
+              Proceed to application
+            </PrimaryCta>
           </div>
-
         </div>
-
-      </div>
-    </div>
+      </LandingContainer>
+    </LandingSection>
   );
 };

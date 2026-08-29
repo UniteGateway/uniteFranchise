@@ -1,165 +1,313 @@
 /**
- * UNITE SOLAR FRANCHISE - PAYMENT SERVICE LAYER
- * Production-ready payment processing abstraction supporting Razorpay, Cashfree, PayU, and Wire/NEFT
+ * UNITE SOLAR FRANCHISE — PAYMENT SERVICE
+ *
+ * Razorpay-backed. Two things differ from the previous stub, and both matter:
+ *
+ *  1. It creates a real order through the Razorpay API. The stub invented an order id
+ *     locally, so the checkout it handed the frontend could never have completed.
+ *  2. It verifies the gateway signature with an HMAC comparison before marking anything
+ *     paid. The stub treated "a payment id was supplied" as proof of payment, which
+ *     means anyone who could call the endpoint could mark a franchise fee as settled.
  */
 
-import { db, collection, doc, getDoc, addDoc, updateDoc, setDoc, query, where, getDocs, serverTimestamp } from "../firebase/firestore.js";
-import { COLLECTIONS } from "./firebaseService.js";
+import crypto from "node:crypto";
+import { config } from "../config/index.js";
+import { getSupabase, toApiError } from "../lib/supabase.js";
+import { camelize } from "../lib/caseMap.js";
 
-export type PaymentGateway = "RAZORPAY" | "CASHFREE" | "PAYU" | "NEFT_RTGS" | "CHEQUE" | "UPI";
+export type PaymentGateway =
+  | "RAZORPAY"
+  | "CASHFREE"
+  | "PAYU"
+  | "NEFT_RTGS"
+  | "CHEQUE"
+  | "UPI";
 
-export type PaymentStatus = "INITIATED" | "PENDING" | "SUCCESS" | "FAILED" | "REFUNDED" | "PARTIALLY_REFUNDED";
+export type PaymentPurpose =
+  | "FRANCHISE_FEE"
+  | "INITIAL_STOCK"
+  | "SECURITY_DEPOSIT"
+  | "SALES_ORDER"
+  | "RENEWAL_FEE"
+  | "SERVICE_FEE";
 
 export interface PaymentInitiationParams {
-  applicationId?: string;
-  franchiseId?: string;
-  orderId?: string;
+  applicationId?: string | null;
+  franchiseId?: string | null;
+  orderId?: string | null;
   amount: number;
-  currency: string;
-  purpose: "FRANCHISE_FEE" | "INITIAL_STOCK" | "SECURITY_DEPOSIT" | "SALES_ORDER" | "RENEWAL_FEE" | "SERVICE_FEE";
+  currency?: string;
+  purpose: PaymentPurpose;
   payerName: string;
-  payerEmail: string;
-  payerPhone: string;
+  payerEmail?: string | null;
+  payerPhone?: string | null;
   gateway?: PaymentGateway;
-  notes?: Record<string, any>;
+  notes?: Record<string, unknown>;
 }
 
-export interface PaymentTransactionRecord {
-  id?: string;
-  transactionNumber: string;
-  applicationId?: string;
-  franchiseId?: string;
-  orderId?: string;
-  amount: number;
-  currency: string;
-  purpose: string;
-  gateway: PaymentGateway;
-  gatewayOrderId?: string;
-  gatewayPaymentId?: string;
-  status: PaymentStatus;
-  payerName: string;
-  payerEmail: string;
-  payerPhone: string;
-  metadata?: Record<string, any>;
-  createdAt: string;
-  completedAt?: string;
+function configError(message: string) {
+  return Object.assign(new Error(message), {
+    statusCode: 503,
+    code: "PAYMENTS_NOT_CONFIGURED"
+  });
+}
+
+function generateTransactionNumber(): string {
+  // 4 random bytes rather than Math.random, so two simultaneous initiations cannot
+  // collide on the unique transaction_number column.
+  return `TX-${Date.now()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+}
+
+/** Creates an order with Razorpay and returns its id. */
+async function createRazorpayOrder(
+  amountInPaise: number,
+  currency: string,
+  receipt: string,
+  notes: Record<string, unknown>
+): Promise<string> {
+  const auth = Buffer.from(
+    `${config.razorpayKeyId}:${config.razorpayKeySecret}`
+  ).toString("base64");
+
+  const response = await fetch("https://api.razorpay.com/v1/orders", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${auth}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      amount: amountInPaise,
+      currency,
+      receipt,
+      notes
+    })
+  });
+
+  const payload: any = await response.json().catch(() => ({}));
+
+  if (!response.ok || !payload?.id) {
+    throw Object.assign(
+      new Error(payload?.error?.description ?? `Razorpay order creation failed (HTTP ${response.status})`),
+      { statusCode: 502, code: "GATEWAY_ERROR" }
+    );
+  }
+
+  return payload.id as string;
 }
 
 export class PaymentService {
-  /**
-   * Initialize a franchise fee or stock order payment
-   */
-  static async initiatePayment(params: PaymentInitiationParams): Promise<{ transactionId: string; orderId: string; amount: number; currency: string; checkoutConfig: any }> {
-    const txNumber = `TX-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const gateway = params.gateway || "RAZORPAY";
-    
-    // In production, this would call gateway SDK (e.g. razorpay.orders.create)
-    const gatewayOrderId = `order_${gateway.toLowerCase()}_${Date.now()}`;
+  static async initiatePayment(params: PaymentInitiationParams) {
+    const gateway = params.gateway ?? "RAZORPAY";
+    const currency = params.currency || "INR";
 
-    const txRecord: PaymentTransactionRecord = {
-      transactionNumber: txNumber,
-      applicationId: params.applicationId,
-      franchiseId: params.franchiseId,
-      orderId: params.orderId,
-      amount: params.amount,
-      currency: params.currency || "INR",
-      purpose: params.purpose,
-      gateway,
-      gatewayOrderId,
-      status: "INITIATED",
-      payerName: params.payerName,
-      payerEmail: params.payerEmail,
-      payerPhone: params.payerPhone,
-      metadata: params.notes,
-      createdAt: new Date().toISOString()
-    };
+    if (!Number.isFinite(params.amount) || params.amount <= 0) {
+      throw Object.assign(new Error("Amount must be a positive number"), {
+        statusCode: 400,
+        code: "VALIDATION_ERROR"
+      });
+    }
 
-    const docRef = await addDoc(collection(db, "paymentTransactions"), txRecord);
+    // Money is handled in paise to keep it in integers.
+    const amountInPaise = Math.round(params.amount * 100);
+    const transactionNumber = generateTransactionNumber();
+
+    let gatewayOrderId: string | null = null;
+
+    if (gateway === "RAZORPAY") {
+      if (!config.razorpayKeyId || !config.razorpayKeySecret) {
+        throw configError(
+          "Razorpay is not configured. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, " +
+            "or initiate the payment with an offline gateway (NEFT_RTGS / CHEQUE / UPI)."
+        );
+      }
+
+      gatewayOrderId = await createRazorpayOrder(amountInPaise, currency, transactionNumber, {
+        purpose: params.purpose,
+        applicationId: params.applicationId ?? null,
+        ...(params.notes ?? {})
+      });
+    }
+
+    const { data, error } = await getSupabase()
+      .from("payment_transactions")
+      .insert({
+        transaction_number: transactionNumber,
+        application_id: params.applicationId ?? null,
+        franchise_id: params.franchiseId ?? null,
+        order_id: params.orderId ?? null,
+        amount: params.amount,
+        currency,
+        purpose: params.purpose,
+        gateway,
+        gateway_order_id: gatewayOrderId,
+        // Offline methods sit in PENDING until someone confirms receipt.
+        status: gateway === "RAZORPAY" ? "INITIATED" : "PENDING",
+        payer_name: params.payerName,
+        payer_email: params.payerEmail ?? null,
+        payer_phone: params.payerPhone ?? null,
+        metadata: params.notes ?? {}
+      })
+      .select()
+      .single();
+
+    if (error) throw toApiError(error);
 
     return {
-      transactionId: docRef.id,
+      transaction: camelize(data),
+      transactionId: data.id,
       orderId: gatewayOrderId,
       amount: params.amount,
-      currency: params.currency || "INR",
-      checkoutConfig: {
-        key: "rzp_live_placeholder", // configured via systemSettings or env
-        amount: params.amount * 100, // paise
-        currency: params.currency || "INR",
-        name: "Unite Solar Energies Private Limited",
-        description: `Payment for ${params.purpose.replace(/_/g, " ")}`,
-        order_id: gatewayOrderId,
-        prefill: {
-          name: params.payerName,
-          email: params.payerEmail,
-          contact: params.payerPhone
-        },
-        notes: params.notes
-      }
+      currency,
+      // Only the publishable key id goes to the browser; the secret never leaves here.
+      checkoutConfig:
+        gateway === "RAZORPAY"
+          ? {
+              key: config.razorpayKeyId,
+              amount: amountInPaise,
+              currency,
+              name: "Unite Solar Energies Private Limited",
+              description: `Payment for ${params.purpose.replace(/_/g, " ")}`,
+              order_id: gatewayOrderId,
+              prefill: {
+                name: params.payerName,
+                email: params.payerEmail ?? "",
+                contact: params.payerPhone ?? ""
+              },
+              notes: params.notes ?? {}
+            }
+          : null
     };
   }
 
   /**
-   * Verify and confirm payment callback from gateway
+   * Confirms a Razorpay callback.
+   *
+   * Razorpay signs `${order_id}|${payment_id}` with the key secret. Verifying that HMAC
+   * is the only thing that proves the callback came from Razorpay and not from a client
+   * posting an arbitrary payment id.
    */
   static async verifyPayment(
     transactionId: string,
     gatewayPaymentId: string,
-    signature?: string
-  ): Promise<{ success: boolean; transaction: PaymentTransactionRecord }> {
-    const txRef = doc(db, "paymentTransactions", transactionId);
-    const snap = await getDoc(txRef);
+    signature: string
+  ) {
+    const supabase = getSupabase();
 
-    if (!snap.exists()) {
-      throw new Error(`Transaction ${transactionId} not found`);
+    const { data: transaction, error } = await supabase
+      .from("payment_transactions")
+      .select("*")
+      .eq("id", transactionId)
+      .maybeSingle();
+
+    if (error) throw toApiError(error);
+    if (!transaction) {
+      throw Object.assign(new Error("Transaction not found"), {
+        statusCode: 404,
+        code: "NOT_FOUND"
+      });
     }
 
-    const txData = snap.data() as PaymentTransactionRecord;
+    if (transaction.status === "SUCCESS") {
+      // Already settled; a repeated callback is not an error but must not double-apply.
+      return { success: true, alreadySettled: true, transaction: camelize(transaction) };
+    }
 
-    // Verify signature logic...
-    const isSuccess = Boolean(gatewayPaymentId);
+    if (transaction.gateway !== "RAZORPAY") {
+      throw Object.assign(
+        new Error(`${transaction.gateway} payments are confirmed manually, not by callback`),
+        { statusCode: 400, code: "UNSUPPORTED_GATEWAY" }
+      );
+    }
 
-    const updatedData: Partial<PaymentTransactionRecord> = {
-      gatewayPaymentId,
-      status: isSuccess ? "SUCCESS" : "FAILED",
-      completedAt: new Date().toISOString()
-    };
+    if (!config.razorpayKeySecret) {
+      throw configError("Razorpay is not configured, so callbacks cannot be verified.");
+    }
 
-    await updateDoc(txRef, updatedData);
+    const expected = crypto
+      .createHmac("sha256", config.razorpayKeySecret)
+      .update(`${transaction.gateway_order_id}|${gatewayPaymentId}`)
+      .digest("hex");
 
-    // If this payment was for a franchise application, update application status if paid in full
-    if (isSuccess && txData.applicationId && txData.purpose === "FRANCHISE_FEE") {
-      try {
-        const appRef = doc(db, COLLECTIONS.APPLICATIONS, txData.applicationId);
-        await updateDoc(appRef, {
+    const provided = String(signature ?? "");
+
+    // Constant-time compare; timingSafeEqual throws on a length mismatch, so guard it.
+    const signatureValid =
+      provided.length === expected.length &&
+      crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(provided));
+
+    if (!signatureValid) {
+      await supabase
+        .from("payment_transactions")
+        .update({ status: "FAILED", metadata: { ...transaction.metadata, reason: "bad_signature" } })
+        .eq("id", transactionId);
+
+      throw Object.assign(new Error("Payment signature verification failed"), {
+        statusCode: 400,
+        code: "INVALID_SIGNATURE"
+      });
+    }
+
+    const completedAt = new Date().toISOString();
+
+    const { data: settled, error: settleError } = await supabase
+      .from("payment_transactions")
+      .update({
+        gateway_payment_id: gatewayPaymentId,
+        status: "SUCCESS",
+        completed_at: completedAt
+      })
+      .eq("id", transactionId)
+      // Only settle from a non-final state, so two concurrent callbacks cannot both win.
+      .in("status", ["INITIATED", "PENDING"])
+      .select()
+      .maybeSingle();
+
+    if (settleError) throw toApiError(settleError);
+
+    if (!settled) {
+      const { data: current } = await supabase
+        .from("payment_transactions")
+        .select("*")
+        .eq("id", transactionId)
+        .maybeSingle();
+
+      return { success: true, alreadySettled: true, transaction: camelize(current) };
+    }
+
+    // A realised franchise fee advances the application.
+    if (settled.application_id && settled.purpose === "FRANCHISE_FEE") {
+      const { error: appError } = await supabase
+        .from("applications")
+        .update({
           status: "ACTIVATION_PENDING",
-          paymentStatus: "PAID",
-          franchiseFeePaidAt: new Date().toISOString()
-        });
-      } catch (err) {
-        console.warn("Could not auto-advance application status:", err);
+          payment_status: "PAID",
+          franchise_fee_paid_at: completedAt
+        })
+        .eq("id", settled.application_id);
+
+      if (appError) {
+        console.error("Could not advance application after payment:", appError.message);
       }
     }
 
-    return {
-      success: isSuccess,
-      transaction: { ...txData, ...updatedData, id: transactionId }
-    };
+    return { success: true, alreadySettled: false, transaction: camelize(settled) };
   }
 
-  /**
-   * Retrieve payment history for an application or franchise
-   */
-  static async getPaymentHistory(filter: { applicationId?: string; franchiseId?: string }): Promise<PaymentTransactionRecord[]> {
-    let q;
-    if (filter.applicationId) {
-      q = query(collection(db, "paymentTransactions"), where("applicationId", "==", filter.applicationId));
-    } else if (filter.franchiseId) {
-      q = query(collection(db, "paymentTransactions"), where("franchiseId", "==", filter.franchiseId));
-    } else {
-      q = collection(db, "paymentTransactions");
-    }
+  static async getPaymentHistory(filter: {
+    applicationId?: string;
+    franchiseId?: string;
+  }) {
+    let query = getSupabase()
+      .from("payment_transactions")
+      .select("*")
+      .order("created_at", { ascending: false });
 
-    const snap = await getDocs(q);
-    return snap.docs.map(d => ({ id: d.id, ...(d.data() as Record<string, any>) } as PaymentTransactionRecord));
+    if (filter.applicationId) query = query.eq("application_id", filter.applicationId);
+    if (filter.franchiseId) query = query.eq("franchise_id", filter.franchiseId);
+
+    const { data, error } = await query;
+    if (error) throw toApiError(error);
+
+    return camelize<any[]>(data ?? []);
   }
 }

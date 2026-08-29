@@ -1,28 +1,25 @@
 import React, { useState } from "react";
 import { ViewMode, InvestmentRange } from "../types";
-import { generateProspectusPDF } from "../utils/prospectusGenerator";
 import {
-  Award,
-  TrendingUp,
-  Percent,
-  ShieldCheck,
-  CheckCircle2,
-  HelpCircle,
-  FileText,
-  DollarSign,
   Briefcase,
-  Users,
+  Check,
+  Download,
   Headphones,
-  Wrench,
-  BookOpen,
   Landmark,
   Layers,
-  ArrowRight,
-  Sparkles,
-  Info,
-  Download,
-  Check
+  Percent,
+  BookOpen,
+  Wrench,
+  FileText,
 } from "lucide-react";
+import {
+  GhostCta,
+  HairlineCard,
+  LandingContainer,
+  LandingHeader,
+  LandingSection,
+  PrimaryCta,
+} from "./ui/landing";
 
 interface FranchiseBenefitsProps {
   onSelectView: (view: ViewMode) => void;
@@ -36,6 +33,107 @@ interface FranchiseBenefitsProps {
   productMarginMax: number;
 }
 
+const investmentOptions: InvestmentRange[] = [
+  "₹5–10 Lakhs",
+  "₹10–25 Lakhs",
+  "₹25–50 Lakhs",
+  "₹50 Lakhs–₹1 Crore",
+  "₹1 Crore+",
+];
+
+const supportCards = [
+  {
+    title: "Sales CRM",
+    subtitle: "Unite Sales CRM",
+    icon: Briefcase,
+    points: [
+      "Leads and enquiries",
+      "Customer directory",
+      "Quotation generator",
+      "Follow-ups",
+      "Pipeline",
+    ],
+  },
+  {
+    title: "Stock CRM",
+    subtitle: "Unite Inventory Engine",
+    icon: Layers,
+    points: [
+      "Live stock",
+      "Product catalogue",
+      "Inventory orders",
+      "Availability",
+      "Dispatch tracking",
+    ],
+  },
+  {
+    title: "Customer care",
+    subtitle: "Central support",
+    icon: Headphones,
+    points: [
+      "Toll-free enquiry line",
+      "Ticket escalation",
+      "Warranty claims",
+      "Feedback",
+    ],
+  },
+  {
+    title: "Installation",
+    subtitle: "Crews from Unite",
+    icon: Wrench,
+    points: [
+      "Site survey",
+      "Certified installers",
+      "Quality audits",
+      "Commissioning",
+    ],
+  },
+  {
+    title: "Engineering",
+    subtitle: "System design",
+    icon: FileText,
+    points: [
+      "Sizing and design",
+      "Single-line diagrams",
+      "Product selection",
+      "Net-metering papers",
+    ],
+  },
+  {
+    title: "MSME training",
+    subtitle: "Business and solar",
+    icon: BookOpen,
+    points: [
+      "Operations",
+      "Solar technicals",
+      "Sales",
+      "Digital marketing and CRM",
+    ],
+  },
+  {
+    title: "Finance desk",
+    subtitle: "Loan assistance",
+    icon: Landmark,
+    points: [
+      "Bank loan guidance",
+      "Customer EMI options",
+      "Document checklist",
+      "Lender tie-ups",
+    ],
+  },
+  {
+    title: "Subsidy desk",
+    subtitle: "PM Surya Ghar",
+    icon: Percent,
+    points: [
+      "Portal filing",
+      "Eligibility",
+      "State policy updates",
+      "Direct subsidy credit help",
+    ],
+  },
+];
+
 export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
   onSelectView,
   franchiseFee,
@@ -45,15 +143,19 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
   billSavingsProfitShare = 30,
   districtBillSavingsProfitShare = 50,
   productMarginMin,
-  productMarginMax
+  productMarginMax,
 }) => {
-  const [selectedInvestment, setSelectedInvestment] = useState<InvestmentRange>("₹10–25 Lakhs");
+  const [selectedInvestment, setSelectedInvestment] =
+    useState<InvestmentRange>("₹10–25 Lakhs");
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
 
-  const handleDownloadProspectus = () => {
+  const handleDownloadProspectus = async () => {
     setIsDownloading(true);
     try {
+      const { generateProspectusPDF } = await import(
+        "../utils/prospectusGenerator"
+      );
       generateProspectusPDF({
         franchiseFee,
         districtFranchiseFee,
@@ -62,7 +164,7 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
         billSavingsProfitShare,
         districtBillSavingsProfitShare,
         productMarginMin,
-        productMarginMax
+        productMarginMax,
       });
       setDownloadSuccess(true);
       setTimeout(() => setDownloadSuccess(false), 3500);
@@ -73,363 +175,214 @@ export const FranchiseBenefits: React.FC<FranchiseBenefitsProps> = ({
     }
   };
 
-  const investmentOptions: InvestmentRange[] = [
-    "₹5–10 Lakhs",
-    "₹10–25 Lakhs",
-    "₹25–50 Lakhs",
-    "₹50 Lakhs–₹1 Crore",
-    "₹1 Crore+"
-  ];
-
-  const supportCards = [
+  const terms = [
     {
-      title: "Sales CRM Provided",
-      subtitle: "Unite Sales CRM App",
-      icon: Briefcase,
-      color: "bg-emerald-100 text-emerald-800",
-      points: ["Leads & Enquiries", "Customer Directory", "Quotation Generator", "Follow-ups & Reminders", "Sales Pipeline & Conversion"]
+      figure: `₹${franchiseFee.toLocaleString("en-IN")}`,
+      label: "Unit store licence",
+      note: "Five years. Board, kit, CRM and HQ leads included.",
     },
     {
-      title: "Stock CRM Provided",
-      subtitle: "Unite Inventory Engine",
-      icon: Layers,
-      color: "bg-teal-100 text-teal-800",
-      points: ["Real-time Stock Tracking", "Product Catalog", "Inventory Orders", "Availability Check", "Dispatch & Logistics Tracking"]
+      figure: `₹${districtFranchiseFee.toLocaleString("en-IN")}`,
+      label: "District master rights",
+      note: "Exclusive territory plus company-lead share.",
     },
     {
-      title: "Customer Care",
-      subtitle: "Centralised Customer Support",
-      icon: Headphones,
-      color: "bg-orange-100 text-orange-800",
-      points: ["Central Toll-Free Enquiry Line", "Service Ticket Escalation", "Warranty Claim Handling", "Customer Feedback Management"]
+      figure: `${serviceProfitShare}–${districtServiceProfitShare}%`,
+      label: "Service profit share",
+      note: "On eligible commercial / EPC installations.",
     },
     {
-      title: "Technical Installation",
-      subtitle: "Installation Support by Unite",
-      icon: Wrench,
-      color: "bg-blue-100 text-blue-800",
-      points: ["Project Site Survey", "Certified Installation Teams", "Quality & Safety Audits", "Commissioning Support"]
+      figure: `${billSavingsProfitShare}–${districtBillSavingsProfitShare}%`,
+      label: "Bill-savings share",
+      note: "On net power-bill savings, commercial accounts.",
     },
     {
-      title: "Technical Support",
-      subtitle: "Engineering & System Design",
-      icon: FileText,
-      color: "bg-purple-100 text-purple-800",
-      points: ["System Sizing & Design", "Single Line Diagrams (SLD)", "Product Selection Guidance", "Net Metering Documentation"]
+      figure: `${productMarginMin}–${productMarginMax}%`,
+      label: "Product margin",
+      note: "Modules, inverters, batteries, pumps, EV charging.",
     },
-    {
-      title: "MSME Training Program",
-      subtitle: "Business & Solar Knowledge",
-      icon: BookOpen,
-      color: "bg-indigo-100 text-indigo-800",
-      points: ["Business Operations", "Solar Industry Technicals", "Sales & Negotiation", "Digital Marketing & CRM"]
-    },
-    {
-      title: "Finance Assistance",
-      subtitle: "Loan Assistance Program",
-      icon: Landmark,
-      color: "bg-amber-100 text-amber-800",
-      points: ["Bank Loan Guidance", "EMI Options for Customers", "Documentation Checklist", "Tie-ups with Lenders"]
-    },
-    {
-      title: "Subsidy Financing",
-      subtitle: "Government Schemes (PM Surya Ghar)",
-      icon: Percent,
-      color: "bg-emerald-100 text-emerald-800",
-      points: ["PM Surya Ghar Portal Help", "Subsidy Eligibility Guidance", "State Solar Policy Updates", "Direct Subsidy Credit Assistance"]
-    }
   ];
 
   return (
-    <div className="bg-slate-50 min-h-screen py-10 px-4">
-      <div className="container mx-auto max-w-6xl space-y-12">
-        
-        {/* Header Title */}
-        <div className="text-center max-w-3xl mx-auto space-y-4">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider">
-              Commercial Structure & Support
-            </span>
-            <button
+    <LandingSection>
+      <LandingContainer>
+        <LandingHeader
+          kicker="Commercial structure"
+          title={
+            <>
+              The numbers,
+              <br />
+              then the support.
+            </>
+          }
+          lead="Licence fee, two service-share options, product margin, and the HQ desk that actually runs design, stock, subsidy and training."
+          action={
+            <GhostCta
               onClick={handleDownloadProspectus}
               disabled={isDownloading}
-              className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 text-xs font-bold px-3.5 py-1.5 rounded-full shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              {downloadSuccess ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Prospectus Downloaded!</span>
-                </>
-              ) : (
-                <>
-                  <Download className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Download Prospectus PDF</span>
-                </>
-              )}
-            </button>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-            Unite Solar Franchise Investment & Benefits
-          </h1>
-          <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-            Transparent investment options, dual revenue streams, and a complete corporate business support system designed to guarantee local success.
-          </p>
-        </div>
+              <Download className="h-4 w-4" aria-hidden="true" />
+              {downloadSuccess ? "Prospectus saved" : "Download prospectus"}
+            </GhostCta>
+          }
+        />
 
-        {/* SECTION 4 & 5: FINANCIAL & EARNING OPPORTUNITY CARDS */}
-        <div className="grid lg:grid-cols-12 gap-8 items-start">
-          
-          {/* FRANCHISE FEE CARD */}
-          <div className="lg:col-span-5 bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-950 text-white rounded-3xl p-6 sm:p-8 border border-emerald-500/30 shadow-2xl relative overflow-hidden space-y-6">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-              <div>
-                <span className="text-xs uppercase font-bold text-emerald-400 tracking-wider">
-                  5-Year Franchise Licence
-                </span>
-                <h3 className="text-xl font-bold text-white mt-1">Franchise Licence Fee</h3>
-              </div>
-              <div className="p-3 bg-orange-500/20 text-orange-400 rounded-2xl border border-orange-500/30">
-                <Award className="w-8 h-8" />
-              </div>
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+          <div>
+            <div className="mb-4 flex items-baseline justify-between border-b border-[var(--ink)] pb-3">
+              <p className="eyebrow">Licence and share</p>
+              <button
+                type="button"
+                onClick={() => onSelectView("calculator")}
+                className="text-[12.5px] text-[var(--ink-2)] hover:text-[var(--navy)]"
+              >
+                Run the calculator →
+              </button>
             </div>
-
-            <div className="space-y-2">
-              <div className="text-4xl sm:text-5xl font-black text-white">
-                ₹{(franchiseFee).toLocaleString("en-IN")}
-              </div>
-              <p className="text-xs text-slate-300">
-                Licence fee valid for <strong>5 Years</strong>. Includes complete store branding, physical marketing kit, CRM access & corporate lead support.
-              </p>
-            </div>
-
-            {/* DIRECT DELIVERABLES HIGHLIGHT BOX */}
-            <div className="p-4 bg-slate-800/80 rounded-2xl border border-slate-700/60 space-y-3">
-              <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-widest block border-b border-slate-700 pb-1.5">
-                Included Deliverables & Marketing Kit:
-              </span>
-              <ul className="space-y-2 text-xs text-slate-200">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span><strong className="text-white">Licence Fee</strong> for 5 Years territory rights</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span><strong className="text-white">Board</strong> will be given as per site measurements</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span><strong className="text-white">Brochures</strong> (Product & Solar Solutions catalog)</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span><strong className="text-white">Flyers</strong> (Promotional marketing handouts)</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span><strong className="text-white">Digital Marketing Support</strong> (Local lead ads & SEO)</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* INVESTMENT CAPACITY SELECTION */}
-            <div className="space-y-3 pt-2 border-t border-slate-800">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-                  Select Planned Investment Capacity:
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 gap-2">
-                {investmentOptions.map((opt) => (
-                  <button
-                    key={opt}
-                    onClick={() => setSelectedInvestment(opt)}
-                    className={`p-3 rounded-xl text-xs font-bold transition flex items-center justify-between ${
-                      selectedInvestment === opt
-                        ? "bg-emerald-600 text-white shadow-md border border-emerald-400"
-                        : "bg-slate-800/80 text-slate-300 hover:bg-slate-800 border border-slate-700/60"
-                    }`}
-                  >
-                    <span>{opt}</span>
-                    {selectedInvestment === opt && <CheckCircle2 className="w-4 h-4 text-emerald-200" />}
-                  </button>
-                ))}
-              </div>
-
-              <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-[11px] text-amber-200 flex items-start gap-2">
-                <Info className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
-                <span>
-                  Note: Do not automatically assume you need maximum capital. We evaluate realistic store readiness & territory requirements.
-                </span>
-              </div>
-            </div>
-
-            <button
-              onClick={() => onSelectView("apply")}
-              className="w-full py-3.5 bg-[#FF5D00] hover:bg-orange-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-lg transition flex items-center justify-center gap-2"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>START APPLICATION WITH THIS CAPACITY</span>
-            </button>
-          </div>
-
-          {/* DUAL REVENUE OPPORTUNITIES */}
-          <div className="lg:col-span-7 space-y-6">
-            
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-6">
-              <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-                <div className="p-3 bg-emerald-100 text-emerald-800 rounded-2xl">
-                  <TrendingUp className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-xl font-black text-slate-900">Multiple Revenue Streams</h3>
-                  <p className="text-xs text-slate-500 font-medium">Earn from both services and high-demand solar products</p>
-                </div>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-6">
-                
-                {/* Commercial Services Profit Share */}
-                <div className="p-5 bg-emerald-50/80 rounded-2xl border border-emerald-200 space-y-3">
-                  <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-200 text-emerald-900 px-2.5 py-0.5 rounded-full">
-                    Commercial Solar Revenue
-                  </span>
-                  <div className="space-y-1">
-                    <div className="text-2xl font-black text-emerald-900">
-                      {serviceProfitShare}% <span className="text-xs font-bold text-emerald-700">Commercial Installs</span>
-                    </div>
-                    <div className="text-xs font-black text-slate-500 uppercase tracking-widest">OR</div>
-                    <div className="text-2xl font-black text-slate-900">
-                      {billSavingsProfitShare}% <span className="text-xs font-bold text-emerald-700">Power Bill Net Savings</span>
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-700 leading-relaxed">
-                    Earn <strong className="font-bold text-slate-900">{serviceProfitShare}% profit share</strong> on every commercial installation executed in your area <strong className="font-bold text-slate-900">OR {billSavingsProfitShare}% share on power bill net savings</strong> generated by the installed solar system.
-                  </p>
-                  <p className="text-[10px] text-slate-500 italic border-t border-emerald-200/60 pt-2">
-                    *Actual earnings depend on project scale, tariff rates, net metering, and commercial client contract structure.
-                  </p>
-                </div>
-
-                {/* Product Margins */}
-                <div className="p-5 bg-orange-50/60 rounded-2xl border border-orange-200 space-y-3">
-                  <span className="text-[10px] font-bold uppercase tracking-wider bg-orange-200 text-orange-900 px-2.5 py-0.5 rounded-full">
-                    Product Distribution
-                  </span>
-                  <div className="text-3xl font-black text-orange-900">
-                    {productMarginMin}%–{productMarginMax}% <span className="text-xs font-bold text-orange-700">Product Margins</span>
-                  </div>
-                  <p className="text-xs text-slate-700 leading-relaxed">
-                    Earn strong product margins across eligible Unite Solar product categories (Modules, Inverters, Batteries, Solar Pumps, EV Charging).
-                  </p>
-                  <p className="text-[10px] text-slate-500 italic border-t border-orange-200/60 pt-2">
-                    *Partner products are part of the ecosystem, including selected partner brands like Godrej, subject to category terms. No guaranteed income implied.
-                  </p>
-                </div>
-
-              </div>
-
-              {/* Summary Advantage Box */}
-              <div className="p-4 bg-slate-900 text-white rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <ShieldCheck className="w-8 h-8 text-emerald-400 flex-shrink-0" />
-                  <div>
-                    <h4 className="font-bold text-sm text-white">All Commercial Terms Handled Centrally</h4>
-                    <p className="text-xs text-slate-300">Clean transparent payouts, invoice generation & direct CRM tracking.</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => onSelectView("calculator")}
-                  className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap transition"
+            <dl>
+              {terms.map((term) => (
+                <div
+                  key={term.label}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 border-b border-[var(--line)] py-4"
                 >
-                  Calculate Potential Income
-                </button>
-              </div>
-
-            </div>
-
-          </div>
-
-        </div>
-
-        {/* SECTION 6: COMPLETE BUSINESS SUPPORT (8 LARGE ICON CARDS) */}
-        <div className="space-y-6">
-          <div className="text-center max-w-2xl mx-auto space-y-2">
-            <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-              Complete Corporate Support
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
-              Everything You Need to Build the Business
-            </h2>
-            <p className="text-slate-600 text-xs sm:text-sm">
-              Unite Solar provides the full technical, operational, training and financing backbone so you can focus on local sales.
+                  <div>
+                    <dt className="text-[14px] font-medium text-[var(--ink)]">
+                      {term.label}
+                    </dt>
+                    <dd className="mt-0.5 text-[12.5px] text-[var(--ink-4)]">
+                      {term.note}
+                    </dd>
+                  </div>
+                  <dd className="numeral whitespace-nowrap text-[24px] leading-none text-[var(--navy)]">
+                    {term.figure}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-4 text-[12.5px] leading-relaxed text-[var(--ink-4)]">
+              Earnings depend on project scale, tariff, net metering and the
+              commercial contract. Partner brands are subject to category terms.
+              No guaranteed income.
             </p>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {supportCards.map((card, idx) => {
-              const IconComp = card.icon;
-              return (
-                <div
-                  key={idx}
-                  className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md hover:border-emerald-500 transition-all space-y-4 flex flex-col justify-between"
+          <div className="rounded-[var(--r)] bg-[var(--navy)] p-6 text-[var(--on-dark)] sm:p-7">
+            <p className="eyebrow" style={{ color: "var(--on-dark-amber)" }}>
+              Included with the licence
+            </p>
+            <ul className="mt-5 space-y-3 text-[13.5px] leading-relaxed text-[var(--on-dark-2)]">
+              {[
+                "Five-year territory rights",
+                "Board cut to site measurements",
+                "Product and solar brochures",
+                "Promotional flyers",
+                "Local digital marketing support",
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <Check
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--on-dark-amber)]"
+                    strokeWidth={2.25}
+                    aria-hidden="true"
+                  />
+                  {item}
+                </li>
+              ))}
+            </ul>
+
+            <p className="eyebrow mt-8" style={{ color: "var(--on-dark-2)" }}>
+              Planned investment capacity
+            </p>
+            <div className="mt-3 grid gap-1.5">
+              {investmentOptions.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => setSelectedInvestment(opt)}
+                  className={`flex h-10 items-center justify-between rounded-[var(--r)] px-3 text-left text-[13px] ${
+                    selectedInvestment === opt
+                      ? "bg-[var(--cta)] text-white"
+                      : "bg-white/8 text-[var(--on-dark-2)] hover:bg-white/12"
+                  }`}
                 >
-                  <div className="space-y-3">
-                    <div className={`w-12 h-12 rounded-2xl ${card.color} flex items-center justify-center font-bold`}>
-                      <IconComp className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-slate-900 text-base leading-snug">{card.title}</h3>
-                      <p className="text-xs text-emerald-700 font-semibold mt-0.5">{card.subtitle}</p>
-                    </div>
+                  {opt}
+                  {selectedInvestment === opt && (
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              ))}
+            </div>
+            <p className="mt-4 text-[12px] leading-relaxed text-[var(--on-dark-2)]">
+              Do not assume you need the top band. HQ sizes store readiness and
+              territory, not a maximum cheque.
+            </p>
+            <PrimaryCta
+              className="mt-6 w-full"
+              onClick={() => onSelectView("apply")}
+            >
+              Apply at {selectedInvestment}
+            </PrimaryCta>
+          </div>
+        </div>
 
-                    <ul className="space-y-1.5 pt-2 border-t border-slate-100">
-                      {card.points.map((pt, pIdx) => (
-                        <li key={pIdx} className="flex items-center gap-2 text-xs text-slate-600">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-                          <span>{pt}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="pt-2">
-                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                      Included with Franchise
-                    </span>
-                  </div>
-                </div>
+        <div className="mt-16">
+          <LandingHeader
+            kicker="What HQ actually runs"
+            title="The desk behind the shop."
+            lead="You sell locally. Design, stock, warranty, training and subsidy filing sit with Unite Solar."
+          />
+          <div className="grid gap-px overflow-hidden rounded-[var(--r)] border border-[var(--line)] bg-[var(--line)] sm:grid-cols-2 lg:grid-cols-4">
+            {supportCards.map((card) => {
+              const Icon = card.icon;
+              return (
+                <HairlineCard
+                  key={card.title}
+                  className="rounded-none border-0 p-5"
+                >
+                  <Icon
+                    className="h-5 w-5 text-[var(--navy)]"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <h3 className="mt-4 text-[15px] font-medium text-[var(--ink)]">
+                    {card.title}
+                  </h3>
+                  <p className="mt-0.5 text-[12.5px] text-[var(--ink-4)]">
+                    {card.subtitle}
+                  </p>
+                  <ul className="mt-3 space-y-1">
+                    {card.points.map((pt) => (
+                      <li
+                        key={pt}
+                        className="text-[12.5px] leading-relaxed text-[var(--ink-3)]"
+                      >
+                        {pt}
+                      </li>
+                    ))}
+                  </ul>
+                </HairlineCard>
               );
             })}
           </div>
         </div>
 
-        {/* BOTTOM CTA BAR */}
-        <div className="bg-gradient-to-r from-emerald-900 to-teal-900 text-white p-8 rounded-3xl text-center space-y-4 shadow-xl">
-          <h2 className="text-2xl sm:text-3xl font-black">Ready to Start Your Local Solar Empire?</h2>
-          <p className="text-emerald-100 text-xs sm:text-sm max-w-2xl mx-auto">
-            Take the first step today. Download our comprehensive prospectus or fill out our simple store site survey and franchise application.
+        <div className="mt-12 flex flex-col gap-4 border-t border-[var(--ink)] pt-8 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-[42ch] text-[15px] leading-relaxed text-[var(--ink-2)]">
+            Next step is the application. HQ reviews it; you do not log into a
+            CRM until the franchise is activated.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-            <button
+          <div className="flex flex-wrap gap-2">
+            <GhostCta
               onClick={handleDownloadProspectus}
               disabled={isDownloading}
-              className="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-6 py-3.5 rounded-2xl font-bold text-xs uppercase tracking-wider transition inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
-              <Download className="w-4 h-4 text-emerald-400" />
-              <span>DOWNLOAD PROSPECTUS BROCHURE</span>
-            </button>
-            <button
-              onClick={() => onSelectView("apply")}
-              className="bg-[#FF5D00] hover:bg-orange-600 text-white px-8 py-3.5 rounded-2xl font-bold text-xs uppercase tracking-wider shadow-lg transition inline-flex items-center gap-2 cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>APPLY FOR UNITE SOLAR FRANCHISE NOW</span>
-            </button>
+              Download prospectus
+            </GhostCta>
+            <PrimaryCta onClick={() => onSelectView("apply")}>
+              Start an application
+            </PrimaryCta>
           </div>
         </div>
-
-      </div>
-    </div>
+      </LandingContainer>
+    </LandingSection>
   );
 };
