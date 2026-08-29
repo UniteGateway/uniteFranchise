@@ -20,6 +20,7 @@ import {
   ExternalLink,
   ChevronRight,
   Shield,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth, type BackendRole } from "../lib/authContext";
@@ -75,11 +76,18 @@ const GROUPS: NavGroup[] = [
     heading: "Catalogue",
     items: [
       { id: "products", label: "Products", icon: Package },
-      // Commercial terms, users and territories all live here — admins only.
+      // Commercial terms and territories live here — admins only. People & access
+      // is its own destination so a delegated provisioner can open it without HQ.
       {
         id: "admin",
         label: "Admin HQ",
         icon: Settings2,
+        roles: [...ADMIN_ROLES],
+      },
+      {
+        id: "users",
+        label: "People & access",
+        icon: Users,
         roles: [...ADMIN_ROLES],
       },
     ],
@@ -129,8 +137,15 @@ const VIEW_ROLES: Partial<Record<ViewMode, BackendRole[]>> = Object.fromEntries(
 );
 
 /** Whether this role may open this hash view. Public marketing views are always allowed. */
-export function canAccessView(view: ViewMode, role: BackendRole | undefined): boolean {
-  if (view === "unite_global") return canAccessView("national_network", role);
+export function canAccessView(
+  view: ViewMode,
+  role: BackendRole | undefined,
+  extras?: { canProvisionPartners?: boolean },
+): boolean {
+  if (view === "unite_global") return canAccessView("national_network", role, extras);
+  if (view === "users") {
+    return role === "SUPER_ADMIN" || role === "ADMIN" || Boolean(extras?.canProvisionPartners);
+  }
   const allowed = VIEW_ROLES[view];
   if (!allowed) return true;
   return Boolean(role && allowed.includes(role));
@@ -158,13 +173,18 @@ export const AppShell: React.FC<{
   // only stops people walking into a 403.
   const visibleGroups = React.useMemo(() => {
     const role = user?.role;
+    const mayPeople =
+      role === "SUPER_ADMIN" ||
+      role === "ADMIN" ||
+      Boolean(user?.canProvisionPartners);
     return GROUPS.map((group) => ({
       ...group,
-      items: group.items.filter(
-        (item) => !item.roles || (role && item.roles.includes(role)),
-      ),
+      items: group.items.filter((item) => {
+        if (item.id === "users") return mayPeople;
+        return !item.roles || (role && item.roles.includes(role));
+      }),
     })).filter((group) => group.items.length > 0);
-  }, [user?.role]);
+  }, [user?.role, user?.canProvisionPartners]);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [filter, setFilter] = useState("");

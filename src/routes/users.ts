@@ -2,82 +2,101 @@ import { Router, Response } from "express";
 import { getSupabase, toApiError } from "../lib/supabase.js";
 import { camelize } from "../lib/caseMap.js";
 import { listRows, notFound, validationError } from "../lib/query.js";
-import { authenticateJWT, requireRoles, AuthenticatedRequest } from "../middleware/auth.js";
-import { validateBody, createUserSchema, updateUserSchema } from "../middleware/validate.js";
+import { authenticateJWT, requireRoles, AuthenticatedRequest, TokenPayload } from "../middleware/auth.js";
+import {
+  validateBody,
+  createUserSchema,
+  updateUserSchema,
+  setUserPasswordSchema
+} from "../middleware/validate.js";
 import { audit } from "../lib/audit.js";
+import { isHqAdmin } from "../lib/roles.js";
 
 const router = Router();
 
-const ROLES = [
-  "SUPER_ADMIN",
-  "ADMIN",
-  "SALES_MANAGER",
-  "SALES_EXECUTIVE",
-  "FRANCHISE_REVIEWER",
-  "FINANCE",
-  "TECHNICAL_TEAM",
-  "CUSTOMER_CARE",
-  "STOCK_MANAGER",
-  "FRANCHISE_PARTNER"
-] as const;
+function forbidden(res: Response, message: string) {
+  return res.status(403).json({
+    success: false,
+    error: { code: "FORBIDDEN", message }
+  });
+}
 
-type Role = (typeof ROLES)[number];
+function canProvisionPartners(actor: TokenPayload): boolean {
+  return isHqAdmin(actor.role) || Boolean(actor.canProvisionPartners);
+}
 
-function assertRole(value: unknown): Role {
-  if (typeof value !== "string" || !ROLES.includes(value as Role)) {
-    throw validationError(`Role must be one of: ${ROLES.join(", ")}`);
+function canListDirectory(actor: TokenPayload): boolean {
+  return isHqAdmin(actor.role) || actor.role === "SALES_MANAGER" || Boolean(actor.canProvisionPartners);
+}
+
+async function loadProfile(id: string) {
+  const { data, error } = await getSupabase()
+    .from("profiles")
+    .select()
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw toApiError(error);
+  return data;
+}
+
+function guardTarget(actor: TokenPayload, target: { role: string; id: string }, action: string) {
+  if (target.role === "SUPER_ADMIN" && actor.role !== "SUPER_ADMIN") {
+    return `Only a SUPER_ADMIN can ${action} a SUPER_ADMIN`;
   }
-  return value as Role;
+  return null;
 }
 
 // GET /api/users
-router.get(
-  "/",
-  authenticateJWT,
-  requireRoles("SUPER_ADMIN", "ADMIN", "SALES_MANAGER"),
-  async (req: AuthenticatedRequest, res: Response, next) => {
-    try {
-      const { role, status, search, page, limit } = req.query;
-
-      const result = await listRows("profiles", {
-        filters: { role, status },
-        searchColumns: ["name", "email", "phone"],
-        searchTerm: search,
-        orderBy: "created_at",
-        page,
-        limit
-      });
-
-      res.json({ success: true, data: result.data, meta: result.meta });
-    } catch (err) {
-      next(err);
+router.get("/", authenticateJWT, async (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const actor = req.user!;
+    if (!canListDirectory(actor)) {
+      return forbidden(res, "Access denied");
     }
+
+    const { role, status, search, page, limit } = req.query;
+
+    // Delegated provisioners see partner logins only — not HQ staff.
+    const roleFilter =
+      !isHqAdmin(actor.role) && actor.role !== "SALES_MANAGER"
+        ? "FRANCHISE_PARTNER"
+        : role;
+
+    const result = await listRows("profiles", {
+      filters: { role: roleFilter, status },
+      searchColumns: ["name", "email", "phone"],
+      searchTerm: search,
+      orderBy: "created_at",
+      page,
+      limit
+    });
+
+    res.json({ success: true, data: result.data, meta: result.meta });
+  } catch (err) {
+    next(err);
   }
-);
+});
 
 // GET /api/users/:id
 router.get("/:id", authenticateJWT, async (req: AuthenticatedRequest, res: Response, next) => {
   try {
-    // A user may always read their own record; reading anyone else's needs a
-    // management role.
-    const isSelf = req.params.id === req.user!.userId;
-    const isManager = ["SUPER_ADMIN", "ADMIN", "SALES_MANAGER"].includes(req.user!.role);
-
-    if (!isSelf && !isManager) {
-      return res.status(403).json({
-        success: false,
-        error: { code: "FORBIDDEN", message: "Access denied" }
-      });
+    const actor = req.user!;
+    const isSelf = req.params.id === actor.userId;
+    if (!isSelf && !canListDirectory(actor)) {
+      return forbidden(res, "Access denied");
     }
 
-    const { data, error } = await getSupabase()
-      .from("profiles")
-      .select()
-      .eq("id", req.params.id)
-      .maybeSingle();
-
-    if (error) throw toApiError(error);
+    const data = await loadProfile(req.params.id);
     if (!data) throw notFound("User");
+
+    if (
+      !isSelf &&
+      !isHqAdmin(actor.role) &&
+      actor.role !== "SALES_MANAGER" &&
+      data.role !== "FRANCHISE_PARTNER"
+    ) {
+      return forbidden(res, "Access denied");
+    }
 
     res.json({ success: true, data: camelize(data) });
   } catch (err) {
@@ -89,36 +108,35 @@ router.get("/:id", authenticateJWT, async (req: AuthenticatedRequest, res: Respo
 router.post(
   "/",
   authenticateJWT,
-  requireRoles("SUPER_ADMIN", "ADMIN"),
   validateBody(createUserSchema),
   async (req: AuthenticatedRequest, res: Response, next) => {
     try {
-      // Shape, email format and the 12-character password floor are already guaranteed
-      // by createUserSchema, so this handler only enforces the privilege rules.
-      const { name, email, phone, role, password } = req.body;
-
-      const assignedRole = role ?? "SALES_EXECUTIVE";
-
-      // Only a SUPER_ADMIN may mint another SUPER_ADMIN.
-      if (assignedRole === "SUPER_ADMIN" && req.user!.role !== "SUPER_ADMIN") {
-        return res.status(403).json({
-          success: false,
-          error: {
-            code: "FORBIDDEN",
-            message: "Only a SUPER_ADMIN can create another SUPER_ADMIN"
-          }
-        });
+      const actor = req.user!;
+      if (!canProvisionPartners(actor)) {
+        return forbidden(res, "You cannot create logins");
       }
 
+      const { name, email, phone, role, password, canProvisionPartners: grantProvision } = req.body;
+      const assignedRole = role ?? (isHqAdmin(actor.role) ? "SALES_EXECUTIVE" : "FRANCHISE_PARTNER");
+
+      if (!isHqAdmin(actor.role) && assignedRole !== "FRANCHISE_PARTNER") {
+        return forbidden(res, "You may only create franchise partner logins");
+      }
+
+      if (assignedRole === "SUPER_ADMIN" && actor.role !== "SUPER_ADMIN") {
+        return forbidden(res, "Only a SUPER_ADMIN can create another SUPER_ADMIN");
+      }
+
+      const provisionFlag =
+        assignedRole !== "FRANCHISE_PARTNER" && isHqAdmin(actor.role) && grantProvision === true;
+
       const supabase = getSupabase();
-      // The schema already lowercased and trimmed it.
       const normalizedEmail = email;
 
       const { data: created, error: createError } = await supabase.auth.admin.createUser({
         email: normalizedEmail,
         password,
         email_confirm: true,
-        // app_metadata is the authoritative role source read by the auth middleware.
         app_metadata: { role: assignedRole, name },
         user_metadata: { name, phone: phone ?? null }
       });
@@ -143,7 +161,9 @@ router.post(
           name,
           email: normalizedEmail,
           phone: phone ?? null,
-          role: assignedRole
+          role: assignedRole,
+          can_provision_partners: provisionFlag,
+          status: "ACTIVE"
         })
         .select()
         .single();
@@ -157,13 +177,65 @@ router.post(
         action: "USER_CREATED",
         entityType: "profiles",
         entityId: created.user.id,
-        details: { email: normalizedEmail, role: assignedRole }
+        details: {
+          email: normalizedEmail,
+          role: assignedRole,
+          canProvisionPartners: provisionFlag
+        }
       });
 
       res.status(201).json({
         success: true,
         data: camelize(profile),
-        message: "User created successfully"
+        message:
+          assignedRole === "FRANCHISE_PARTNER"
+            ? `Partner login created for ${normalizedEmail}. Give them this email and the password you set.`
+            : `Login created for ${normalizedEmail}.`
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// POST /api/users/:id/password — HQ (or a delegated provisioner) sets a known password.
+router.post(
+  "/:id/password",
+  authenticateJWT,
+  validateBody(setUserPasswordSchema),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const actor = req.user!;
+      if (!canProvisionPartners(actor)) {
+        return forbidden(res, "You cannot set passwords");
+      }
+
+      const target = await loadProfile(req.params.id);
+      if (!target) throw notFound("User");
+
+      const blocked = guardTarget(actor, target, "reset the password of");
+      if (blocked) return forbidden(res, blocked);
+
+      if (!isHqAdmin(actor.role) && target.role !== "FRANCHISE_PARTNER") {
+        return forbidden(res, "You may only set passwords for franchise partners");
+      }
+
+      const { error } = await getSupabase().auth.admin.updateUserById(req.params.id, {
+        password: req.body.password
+      });
+      if (error) throw toApiError(error);
+
+      audit(req, {
+        action: "USER_PASSWORD_SET",
+        entityType: "profiles",
+        entityId: req.params.id,
+        details: { email: target.email, role: target.role }
+      });
+
+      res.json({
+        success: true,
+        data: { id: target.id, email: target.email },
+        message: `Password updated for ${target.email}. Give it to them out of band — it is not stored here.`
       });
     } catch (err) {
       next(err);
@@ -179,8 +251,15 @@ router.patch(
   validateBody(updateUserSchema),
   async (req: AuthenticatedRequest, res: Response, next) => {
     try {
-      const { name, phone, role, status } = req.body;
+      const actor = req.user!;
+      const { name, phone, role, status, canProvisionPartners: grantProvision } = req.body;
       const supabase = getSupabase();
+
+      const existing = await loadProfile(req.params.id);
+      if (!existing) throw notFound("User");
+
+      const blocked = guardTarget(actor, existing, "edit");
+      if (blocked) return forbidden(res, blocked);
 
       const updates: Record<string, unknown> = {};
       if (name !== undefined) updates.name = name;
@@ -188,20 +267,11 @@ router.patch(
       if (status !== undefined) updates.status = status;
 
       if (role !== undefined) {
-        const assignedRole = role;
-
-        if (assignedRole === "SUPER_ADMIN" && req.user!.role !== "SUPER_ADMIN") {
-          return res.status(403).json({
-            success: false,
-            error: {
-              code: "FORBIDDEN",
-              message: "Only a SUPER_ADMIN can grant the SUPER_ADMIN role"
-            }
-          });
+        if (role === "SUPER_ADMIN" && actor.role !== "SUPER_ADMIN") {
+          return forbidden(res, "Only a SUPER_ADMIN can grant the SUPER_ADMIN role");
         }
 
-        // Prevent an admin from removing their own access and locking themselves out.
-        if (req.params.id === req.user!.userId && assignedRole !== req.user!.role) {
+        if (req.params.id === actor.userId && role !== actor.role) {
           return res.status(400).json({
             success: false,
             error: {
@@ -211,7 +281,17 @@ router.patch(
           });
         }
 
-        updates.role = assignedRole;
+        updates.role = role;
+      }
+
+      const nextRole = (updates.role as string | undefined) ?? existing.role;
+      if (grantProvision !== undefined) {
+        if (nextRole === "FRANCHISE_PARTNER" && grantProvision) {
+          throw validationError("A franchise partner cannot be granted partner-provision");
+        }
+        updates.can_provision_partners = grantProvision === true && nextRole !== "FRANCHISE_PARTNER";
+      } else if (updates.role === "FRANCHISE_PARTNER") {
+        updates.can_provision_partners = false;
       }
 
       if (Object.keys(updates).length === 0) {
@@ -238,8 +318,6 @@ router.patch(
         if (metaError) throw toApiError(metaError);
       }
 
-      // A role change is the highest-consequence edit here, so it gets its own action
-      // rather than being buried inside a generic update entry.
       if (updates.role !== undefined) {
         audit(req, {
           action: "USER_ROLE_CHANGED",

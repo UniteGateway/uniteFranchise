@@ -1,6 +1,12 @@
 import React, { useState } from "react";
 import { ViewMode } from "../types";
-import { Calculator, TrendingUp, DollarSign, Award, Sparkles, ShieldCheck, ArrowRight, Award as Crown, CheckCircle2 } from "lucide-react";
+import {
+  GhostCta,
+  LandingContainer,
+  LandingHeader,
+  LandingSection,
+  PrimaryCta,
+} from "./ui/landing";
 
 interface BusinessCalculatorProps {
   onSelectView: (view: ViewMode) => void;
@@ -23,275 +29,266 @@ export const BusinessCalculator: React.FC<BusinessCalculatorProps> = ({
   districtServiceProfitShare = 25,
   districtBillSavingsProfitShare = 50,
   productMarginMin,
-  productMarginMax
+  productMarginMax,
 }) => {
-  const [selectedModel, setSelectedModel] = useState<"unit" | "district">("district");
-  const [monthlyFootfall, setMonthlyFootfall] = useState<number>(180);
-  const [conversionRatePercent, setConversionRatePercent] = useState<number>(4);
-  const [avgProjectValueLakhs, setAvgProjectValueLakhs] = useState<number>(3.0); // 3.0 Lakhs for ~6kW rooftop
-  const [commercialShareMode, setCommercialShareMode] = useState<"installation" | "bill_savings">("installation");
+  const [selectedModel, setSelectedModel] = useState<"unit" | "district">(
+    "district",
+  );
+  const [monthlyFootfall, setMonthlyFootfall] = useState(180);
+  const [conversionRatePercent, setConversionRatePercent] = useState(4);
+  const [avgProjectValueLakhs, setAvgProjectValueLakhs] = useState(3.0);
+  const [commercialShareMode, setCommercialShareMode] = useState<
+    "installation" | "bill_savings"
+  >("installation");
 
-  // Effective parameters based on selected model
-  const activeFee = selectedModel === "unit" ? franchiseFee : districtFranchiseFee;
-  const activeServiceProfitShare = selectedModel === "unit" ? serviceProfitShare : districtServiceProfitShare;
-  const activeBillSavingsShare = selectedModel === "unit" ? billSavingsProfitShare : districtBillSavingsProfitShare;
+  const activeFee =
+    selectedModel === "unit" ? franchiseFee : districtFranchiseFee;
+  const activeServiceProfitShare =
+    selectedModel === "unit" ? serviceProfitShare : districtServiceProfitShare;
+  const activeBillSavingsShare =
+    selectedModel === "unit"
+      ? billSavingsProfitShare
+      : districtBillSavingsProfitShare;
 
-  // Calculations
-  const monthlySolarLeads = Math.round((monthlyFootfall * conversionRatePercent) / 100);
+  const monthlySolarLeads = Math.round(
+    (monthlyFootfall * conversionRatePercent) / 100,
+  );
   const monthlyTotalTurnoverLakhs = monthlySolarLeads * avgProjectValueLakhs;
-  
-  // Product margin revenue (avg 8%)
   const avgMargin = (productMarginMin + productMarginMax) / 2;
-  const monthlyProductMarginEarning = (monthlyTotalTurnoverLakhs * 100000 * avgMargin) / 100;
-
-  // Commercial revenue calculation based on selected mode
-  const monthlyServiceEarning = commercialShareMode === "installation"
-    ? (monthlyTotalTurnoverLakhs * 100000 * 0.15 * (activeServiceProfitShare / 100))
-    : (monthlyTotalTurnoverLakhs * 100000 * 0.12 * (activeBillSavingsShare / 100));
-
-  const totalMonthlyEarning = monthlyProductMarginEarning + monthlyServiceEarning;
+  const monthlyProductMarginEarning =
+    (monthlyTotalTurnoverLakhs * 100000 * avgMargin) / 100;
+  const monthlyServiceEarning =
+    commercialShareMode === "installation"
+      ? monthlyTotalTurnoverLakhs *
+        100000 *
+        0.15 *
+        (activeServiceProfitShare / 100)
+      : monthlyTotalTurnoverLakhs *
+        100000 *
+        0.12 *
+        (activeBillSavingsShare / 100);
+  const totalMonthlyEarning =
+    monthlyProductMarginEarning + monthlyServiceEarning;
   const annualEarning = totalMonthlyEarning * 12;
+  const paybackMonths =
+    totalMonthlyEarning > 0
+      ? (activeFee / totalMonthlyEarning).toFixed(1)
+      : "—";
 
-  // Payback period in months
-  const paybackMonths = totalMonthlyEarning > 0 ? (activeFee / totalMonthlyEarning).toFixed(1) : "N/A";
+  const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
   return (
-    <div className="bg-slate-50 min-h-screen py-10 px-4">
-      <div className="container mx-auto max-w-5xl space-y-10">
-        
-        {/* Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-3">
-          <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider">
-            Financial ROI Calculator
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-semibold text-slate-900 tracking-tight">
-            Calculate Your Business Earnings & Payback
-          </h1>
-          <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-            Compare earnings for <strong className="text-slate-900">Unit Store Franchise (₹5 Lakhs)</strong> vs <strong className="text-slate-900">District Master Rights (₹10 Lakhs)</strong>.
-          </p>
-        </div>
+    <LandingSection grid>
+      <LandingContainer>
+        <LandingHeader
+          as="h1"
+          kicker="Illustrative calculator"
+          title={
+            <>
+              Run the numbers
+              <br />
+              before you apply.
+            </>
+          }
+          lead="Unit store versus district master. These figures are a model, not a forecast — conversion, tariff and local effort decide the real number."
+        />
 
-        {/* MODEL TOGGLE SWITCHER */}
-        <div className="bg-white p-2 sm:p-3 rounded-lg border border-slate-200 shadow-sm max-w-2xl mx-auto flex gap-2">
+        <div className="mb-8 flex max-w-xl gap-2">
           <button
             type="button"
             onClick={() => setSelectedModel("unit")}
-            className={`flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 ${
+            className={`flex-1 rounded-[var(--r)] px-4 py-3 text-left text-[13.5px] font-medium ${
               selectedModel === "unit"
-                ? "bg-slate-900 text-white shadow-md"
-                : "text-[var(--ink-2)] hover:bg-slate-100"
+                ? "bg-[var(--navy)] text-white"
+                : "border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--surface-inset)]"
             }`}
           >
-            <ShieldCheck className="w-4 h-4 text-[var(--navy)]" />
-            <span>Unit Store (₹5 Lakhs)</span>
+            <span className="block">Unit store</span>
+            <span className="mt-0.5 block text-[12px] opacity-80">
+              ₹{(franchiseFee / 100000).toFixed(0)} L licence · {serviceProfitShare}%
+              service share
+            </span>
           </button>
-
           <button
             type="button"
             onClick={() => setSelectedModel("district")}
-            className={`flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 ${
+            className={`flex-1 rounded-[var(--r)] px-4 py-3 text-left text-[13.5px] font-medium ${
               selectedModel === "district"
-                ? "bg-emerald-600 text-white shadow-md shadow-emerald-200"
-                : "text-slate-600 hover:bg-slate-100"
+                ? "bg-[var(--navy)] text-white"
+                : "border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--surface-inset)]"
             }`}
           >
-            <Crown className="w-4 h-4 text-[var(--on-dark-amber)]" />
-            <span>District Master Rights (₹10 Lakhs)</span>
+            <span className="block">District master</span>
+            <span className="mt-0.5 block text-[12px] opacity-80">
+              ₹{(districtFranchiseFee / 100000).toFixed(0)} L licence ·{" "}
+              {districtServiceProfitShare}% service share
+            </span>
           </button>
         </div>
 
-        {/* CALCULATOR INTERFACE */}
-        <div className="bg-white rounded-xl p-6 sm:p-10 border border-slate-200 shadow-sm space-y-8">
-          
-          <div className="grid lg:grid-cols-12 gap-8 items-center">
-            
-            {/* Input Sliders Left */}
-            <div className="lg:col-span-7 space-y-6">
-              
-              {/* Active Model Indicator */}
-              <div className="p-4 bg-emerald-50 rounded-lg border border-emerald-200 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] uppercase font-semibold tracking-widest text-emerald-700 block">Active Model Selected:</span>
-                  <span className="font-semibold text-slate-900 text-sm sm:text-base">
-                    {selectedModel === "district" ? "District Master Rights (₹10 Lakhs Fee)" : "Unit Store Franchise (₹5 Lakhs Fee)"}
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+          <div className="space-y-8">
+            <SliderRow
+              label="Monthly shop footfall"
+              valueLabel={`${monthlyFootfall} customers`}
+              min={30}
+              max={600}
+              step={10}
+              value={monthlyFootfall}
+              onChange={setMonthlyFootfall}
+              hints={["30 small shop", "300 medium", "600 large dealer"]}
+            />
+            <SliderRow
+              label="Solar enquiry conversion"
+              valueLabel={`${conversionRatePercent}%`}
+              min={1}
+              max={10}
+              step={0.5}
+              value={conversionRatePercent}
+              onChange={setConversionRatePercent}
+              hints={["1% conservative", "4% moderate", "10% high demand"]}
+            />
+            <SliderRow
+              label="Average project value"
+              valueLabel={`₹${avgProjectValueLakhs} L`}
+              min={1.5}
+              max={10}
+              step={0.5}
+              value={avgProjectValueLakhs}
+              onChange={setAvgProjectValueLakhs}
+              hints={["₹1.5 L · 3 kW", "₹3 L · 6 kW", "₹10 L+ commercial"]}
+            />
+
+            <div className="border-t border-[var(--line)] pt-6">
+              <p className="eyebrow mb-3">Commercial share</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCommercialShareMode("installation")}
+                  className={`rounded-[var(--r)] border p-4 text-left ${
+                    commercialShareMode === "installation"
+                      ? "border-[var(--navy)] bg-[var(--navy-50)]"
+                      : "border-[var(--line)] hover:bg-[var(--surface-inset)]"
+                  }`}
+                >
+                  <span className="eyebrow">Option A</span>
+                  <span className="mt-1 block text-[14px] font-medium text-[var(--ink)]">
+                    {activeServiceProfitShare}% profit share
                   </span>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-bold text-orange-700 block">
-                    {activeServiceProfitShare}% Net Profit Share
+                  <span className="mt-0.5 block text-[12px] text-[var(--ink-3)]">
+                    On commercial installation
                   </span>
-                  <span className="text-[10px] text-[var(--ink-3)]">
-                    {activeBillSavingsShare}% Power Bill Share
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCommercialShareMode("bill_savings")}
+                  className={`rounded-[var(--r)] border p-4 text-left ${
+                    commercialShareMode === "bill_savings"
+                      ? "border-[var(--navy)] bg-[var(--navy-50)]"
+                      : "border-[var(--line)] hover:bg-[var(--surface-inset)]"
+                  }`}
+                >
+                  <span className="eyebrow">Option B</span>
+                  <span className="mt-1 block text-[14px] font-medium text-[var(--ink)]">
+                    {activeBillSavingsShare}% bill savings
                   </span>
-                </div>
+                  <span className="mt-0.5 block text-[12px] text-[var(--ink-3)]">
+                    On net power-bill savings
+                  </span>
+                </button>
               </div>
-
-              {/* Slider 1: Monthly Footfall */}
-              <div className="space-y-2">
-                <div className="flex justify-between text-xs font-bold text-slate-900">
-                  <span>Monthly Shop Footfall / Clients Served:</span>
-                  <span className="text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">{monthlyFootfall} Customers</span>
-                </div>
-                <input
-                  type="range"
-                  min="30"
-                  max="600"
-                  step="10"
-                  value={monthlyFootfall}
-                  onChange={(e) => setMonthlyFootfall(Number(e.target.value))}
-                  className="w-full accent-emerald-600 h-2 bg-slate-200 rounded-lg cursor-pointer"
-                />
-                <div className="flex justify-between text-[10px] text-[var(--ink-3)]">
-                  <span>30 Small Shop</span>
-                  <span>300 Medium Store</span>
-                  <span>600+ Large Dealer</span>
-                </div>
-              </div>
-
-              {/* Slider 2: Solar Interest Conversion Rate */}
-              <div className="space-y-2">
-                <div className="flex justify-between text-xs font-bold text-slate-900">
-                  <span>Estimated Solar Inquiry Conversion:</span>
-                  <span className="text-orange-700 bg-orange-50 px-2.5 py-0.5 rounded-full">{conversionRatePercent}% Conversion</span>
-                </div>
-                <input
-                  type="range"
-                  min="1"
-                  max="10"
-                  step="0.5"
-                  value={conversionRatePercent}
-                  onChange={(e) => setConversionRatePercent(Number(e.target.value))}
-                  className="w-full accent-orange-500 h-2 bg-slate-200 rounded-lg cursor-pointer"
-                />
-                <div className="flex justify-between text-[10px] text-[var(--ink-3)]">
-                  <span>1% Conservative</span>
-                  <span>4% Moderate</span>
-                  <span>10% High Demand</span>
-                </div>
-              </div>
-
-              {/* Slider 3: Average Project Size */}
-              <div className="space-y-2">
-                <div className="flex justify-between text-xs font-bold text-slate-900">
-                  <span>Average Solar System Project Value:</span>
-                  <span className="text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full">₹{avgProjectValueLakhs} Lakhs</span>
-                </div>
-                <input
-                  type="range"
-                  min="1.5"
-                  max="10.0"
-                  step="0.5"
-                  value={avgProjectValueLakhs}
-                  onChange={(e) => setAvgProjectValueLakhs(Number(e.target.value))}
-                  className="w-full accent-teal-600 h-2 bg-slate-200 rounded-lg cursor-pointer"
-                />
-                <div className="flex justify-between text-[10px] text-[var(--ink-3)]">
-                  <span>₹1.5L (3kW Home)</span>
-                  <span>₹3.0L (6kW Rooftop)</span>
-                  <span>₹10L+ (Commercial)</span>
-                </div>
-              </div>
-
-              {/* Commercial Revenue Model Selector */}
-              <div className="space-y-2 pt-2 border-t border-slate-200">
-                <label className="block text-xs font-bold text-slate-900">
-                  Commercial Installation Revenue Model:
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setCommercialShareMode("installation")}
-                    className={`p-3 rounded-xl text-left border transition ${
-                      commercialShareMode === "installation"
-                        ? "bg-emerald-50 border-emerald-600 text-emerald-900 font-bold shadow-xs"
-                        : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    <div className="text-[10px] uppercase tracking-wider text-[var(--ink-3)] font-extrabold">Option A</div>
-                    <div className="text-xs font-semibold">{activeServiceProfitShare}% Profit Share</div>
-                    <div className="text-[10px] text-[var(--ink-3)]">On Commercial Installation</div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setCommercialShareMode("bill_savings")}
-                    className={`p-3 rounded-xl text-left border transition ${
-                      commercialShareMode === "bill_savings"
-                        ? "bg-emerald-50 border-emerald-600 text-emerald-900 font-bold shadow-xs"
-                        : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    <div className="text-[10px] uppercase tracking-wider text-[var(--ink-3)] font-extrabold">Option B</div>
-                    <div className="text-xs font-semibold">{activeBillSavingsShare}% Bill Savings</div>
-                    <div className="text-[10px] text-[var(--ink-3)]">On Net Power Bill Savings</div>
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 text-xs text-slate-600 space-y-1">
-                <span className="font-bold text-slate-900">Calculated Monthly Solar Projects:</span>
-                <p className="text-sm font-semibold text-emerald-800">
-                  ~{monthlySolarLeads} Projects / Month (~₹{(monthlyTotalTurnoverLakhs).toFixed(1)} Lakhs Monthly Business Volume)
-                </p>
-              </div>
-
             </div>
 
-            {/* Results Display Right Card */}
-            <div className="lg:col-span-5 text-white p-6 sm:p-8 rounded-xl border border-emerald-500/30 shadow-sm space-y-6 bg-[var(--navy)]">
-              
-              <div className="border-b border-slate-800 pb-4">
-                <span className="text-xs uppercase font-bold text-[var(--on-dark-accent)] tracking-wider">
-                  Projected Monthly Net Earnings
-                </span>
-                <div className="text-3xl sm:text-4xl font-semibold text-white mt-1">
-                  ₹{Math.round(totalMonthlyEarning).toLocaleString("en-IN")}
-                  <span className="text-xs text-[var(--on-dark-accent)] font-bold block sm:inline"> / Month</span>
-                </div>
-              </div>
-
-              <div className="space-y-3 text-xs">
-                <div className="p-3 bg-slate-800/80 rounded-xl flex justify-between items-center border border-slate-700/60">
-                  <span className="text-slate-300">Product Margins ({avgMargin}% avg):</span>
-                  <span className="font-bold text-[var(--on-dark-accent)]">₹{Math.round(monthlyProductMarginEarning).toLocaleString("en-IN")}</span>
-                </div>
-
-                <div className="p-3 bg-slate-800/80 rounded-xl flex justify-between items-center border border-slate-700/60">
-                  <span className="text-slate-300">Service Profit Share ({activeServiceProfitShare}%):</span>
-                  <span className="font-bold text-[var(--on-dark-amber)]">₹{Math.round(monthlyServiceEarning).toLocaleString("en-IN")}</span>
-                </div>
-
-                <div className="p-3 bg-emerald-900/40 rounded-xl flex justify-between items-center border border-emerald-500/30">
-                  <span className="text-[var(--on-dark-accent)] font-bold">Annual Earnings Projection:</span>
-                  <span className="font-semibold text-white text-sm">₹{Math.round(annualEarning).toLocaleString("en-IN")} / Year</span>
-                </div>
-
-                <div className="p-3 bg-slate-800/80 rounded-xl flex justify-between items-center border border-slate-700/60">
-                  <span className="text-slate-300">Estimated Payback Period:</span>
-                  <span className="font-bold text-[var(--on-dark-amber)]">{paybackMonths} Months</span>
-                </div>
-              </div>
-
-              <p className="text-[10px] text-slate-400 italic">
-                *Disclaimer: Projections are illustrative based on inputs. Actual revenue depends on market conditions, customer conversions, and local effort.
-              </p>
-
-              <button
-                onClick={() => onSelectView("apply")}
-                className="w-full py-3.5 bg-[var(--cta)] hover:bg-orange-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm transition flex items-center justify-center gap-2"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>APPLY WITH THIS BUSINESS POTENTIAL</span>
-              </button>
-
-            </div>
-
+            <p className="text-[14px] text-[var(--ink-2)]">
+              Modelled volume:{" "}
+              <strong className="font-medium text-[var(--ink)]">
+                ~{monthlySolarLeads} projects / month
+              </strong>{" "}
+              · ₹{monthlyTotalTurnoverLakhs.toFixed(1)} L turnover
+            </p>
           </div>
 
-        </div>
+          <div className="rounded-[var(--r)] bg-[var(--navy)] p-6 text-[var(--on-dark)] sm:p-8">
+            <p className="eyebrow" style={{ color: "var(--on-dark-amber)" }}>
+              Projected monthly net
+            </p>
+            <p className="numeral mt-3 text-[clamp(2rem,4vw,2.75rem)] leading-none text-white">
+              {inr(totalMonthlyEarning)}
+            </p>
+            <p className="mt-1 text-[13px] text-[var(--on-dark-2)]">per month</p>
 
-      </div>
-    </div>
+            <dl className="mt-8">
+              {[
+                [`Product margin (${avgMargin}% avg)`, inr(monthlyProductMarginEarning)],
+                [
+                  commercialShareMode === "installation"
+                    ? `Service share (${activeServiceProfitShare}%)`
+                    : `Bill-savings share (${activeBillSavingsShare}%)`,
+                  inr(monthlyServiceEarning),
+                ],
+                ["Annual projection", `${inr(annualEarning)} / year`],
+                ["Payback on licence", `${paybackMonths} months`],
+              ].map(([label, figure]) => (
+                <div
+                  key={label}
+                  className="flex items-baseline justify-between gap-4 border-b border-white/10 py-3"
+                >
+                  <dt className="text-[13px] text-[var(--on-dark-2)]">{label}</dt>
+                  <dd className="numeral text-[16px] text-white">{figure}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <p className="mt-5 text-[12px] leading-relaxed text-[var(--on-dark-2)]">
+              Illustrative only. Actual revenue depends on market, conversion and
+              local effort. Not a guaranteed return.
+            </p>
+            <div className="mt-6 flex flex-col gap-2">
+              <PrimaryCta onClick={() => onSelectView("apply")}>
+                Apply with this model
+              </PrimaryCta>
+              <GhostCta
+                className="border-white/20 bg-transparent text-white hover:bg-white/10"
+                onClick={() => onSelectView("benefits")}
+              >
+                Full commercial breakdown
+              </GhostCta>
+            </div>
+          </div>
+        </div>
+      </LandingContainer>
+    </LandingSection>
   );
 };
+
+const SliderRow: React.FC<{
+  label: string;
+  valueLabel: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  onChange: (n: number) => void;
+  hints: [string, string, string];
+}> = ({ label, valueLabel, min, max, step, value, onChange, hints }) => (
+  <div>
+    <div className="mb-2 flex items-baseline justify-between gap-3">
+      <label className="text-[14px] font-medium text-[var(--ink)]">{label}</label>
+      <span className="numeral text-[14px] text-[var(--navy)]">{valueLabel}</span>
+    </div>
+    <input
+      type="range"
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+      className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[var(--line)] accent-[var(--navy)]"
+    />
+    <div className="mt-1.5 flex justify-between text-[11.5px] text-[var(--ink-4)]">
+      <span>{hints[0]}</span>
+      <span>{hints[1]}</span>
+      <span>{hints[2]}</span>
+    </div>
+  </div>
+);

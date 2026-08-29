@@ -190,6 +190,64 @@ describe("role guards", () => {
     await request(app).get("/api/payments").set("Authorization", "Bearer good").expect(403);
   });
 
+  it("blocks a sales executive from creating logins", async () => {
+    signedInAs("SALES_EXECUTIVE");
+    const res = await request(app)
+      .post("/api/users")
+      .set("Authorization", "Bearer good")
+      .send({
+        name: "Nope",
+        email: "nope@unitesolar.in",
+        password: "long-enough-pw",
+        role: "FRANCHISE_PARTNER"
+      })
+      .expect(403);
+    expect(res.body.error.code).toBe("FORBIDDEN");
+  });
+
+  it("blocks an admin from minting a super admin", async () => {
+    signedInAs("ADMIN");
+    const res = await request(app)
+      .post("/api/users")
+      .set("Authorization", "Bearer good")
+      .send({
+        name: "Nope",
+        email: "nope@unitesolar.in",
+        password: "long-enough-pw",
+        role: "SUPER_ADMIN"
+      })
+      .expect(403);
+    expect(res.body.error.code).toBe("FORBIDDEN");
+  });
+
+  it("lets a delegated executive create a partner but not an admin", async () => {
+    signedInAs("SALES_EXECUTIVE");
+    state.profile!.can_provision_partners = true;
+
+    const asAdmin = await request(app)
+      .post("/api/users")
+      .set("Authorization", "Bearer good")
+      .send({
+        name: "Nope",
+        email: "nope.admin@unitesolar.in",
+        password: "long-enough-pw",
+        role: "ADMIN"
+      })
+      .expect(403);
+    expect(asAdmin.body.error.message).toMatch(/franchise partner/i);
+
+    const asPartner = await request(app)
+      .post("/api/users")
+      .set("Authorization", "Bearer good")
+      .send({
+        name: "Partner",
+        email: "partner.new@unitesolar.in",
+        password: "long-enough-pw",
+        role: "FRANCHISE_PARTNER"
+      });
+    expect(asPartner.status).not.toBe(403);
+  });
+
   it("blocks a franchise partner from activating a franchise", async () => {
     signedInAs("FRANCHISE_PARTNER");
     await request(app)

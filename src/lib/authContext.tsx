@@ -30,6 +30,8 @@ export interface AuthUser {
   role: BackendRole;
   status: string;
   mfaEnrolled?: boolean;
+  /** Set by HQ. Super admin and admin always can, even when this is false. */
+  canProvisionPartners?: boolean;
 }
 
 /**
@@ -65,6 +67,8 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   clearError: () => void;
   hasRole: (...roles: BackendRole[]) => boolean;
+  /** True for SUPER_ADMIN / ADMIN, or staff HQ has granted partner-provision. */
+  canProvisionPartners: boolean;
   setMfaEnrolled: (enrolled: boolean) => void;
 }
 
@@ -220,6 +224,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signOut,
       clearError: () => setError(null),
       hasRole: (...roles: BackendRole[]) => (user ? roles.includes(user.role) : false),
+      canProvisionPartners:
+        user?.role === "SUPER_ADMIN" ||
+        user?.role === "ADMIN" ||
+        Boolean(user?.canProvisionPartners),
       setMfaEnrolled: (enrolled: boolean) =>
         setUser((current) => (current ? { ...current, mfaEnrolled: enrolled } : current))
     }),

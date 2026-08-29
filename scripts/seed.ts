@@ -6,10 +6,10 @@
  * Idempotent: every insert is an upsert on a natural key, so running it twice does not
  * duplicate rows. Safe to re-run after a migration.
  *
- * Staff accounts are created in Supabase Auth with app_metadata.role set, and a matching
- * profiles row. When SEED_PASSWORD is set it is used only for superadmin@ and partner@
- * (the sandbox pair). Every other seed account gets its own generated password, printed
- * once on create. Existing accounts are never re-passworded.
+ * HQ accounts are created in Supabase Auth with app_metadata.role set, and a matching
+ * profiles row. When SEED_PASSWORD is set it is used for superadmin@. Admin gets its
+ * own generated password, printed once on create. Existing accounts are never
+ * re-passworded. Everyone else is created later from People & access.
  */
 
 import crypto from "node:crypto";
@@ -35,10 +35,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, {
   auth: { autoRefreshToken: false, persistSession: false }
 });
 
-const SHARED_SEED_EMAILS = new Set([
-  "superadmin@unitesolar.in",
-  "partner@unitesolar.in"
-]);
+const SHARED_SEED_EMAILS = new Set(["superadmin@unitesolar.in"]);
 
 function newSeedPassword(): string {
   return crypto.randomBytes(12).toString("base64url");
@@ -57,15 +54,7 @@ function passwordFor(email: string): string {
 
 const STAFF = [
   { name: "Unite Corporate Super Admin", email: "superadmin@unitesolar.in", phone: "9667660773", role: "SUPER_ADMIN" },
-  { name: "Operations Admin", email: "admin@unitesolar.in", phone: "9829012345", role: "ADMIN" },
-  { name: "Ramesh Sharma (Zonal Manager)", email: "sales.manager@unitesolar.in", phone: "9829099999", role: "SALES_MANAGER" },
-  { name: "Vikram Singh (Field Executive)", email: "sales.exec@unitesolar.in", phone: "9876543210", role: "SALES_EXECUTIVE" },
-  { name: "Ananya Deshmukh (Franchise Reviewer)", email: "reviewer@unitesolar.in", phone: "9811122233", role: "FRANCHISE_REVIEWER" },
-  { name: "Suresh Gupta (Finance Head)", email: "finance@unitesolar.in", phone: "9844455566", role: "FINANCE" },
-  { name: "Er. Deepak Verma (Technical Lead)", email: "tech@unitesolar.in", phone: "9877788899", role: "TECHNICAL_TEAM" },
-  { name: "Pooja Malhotra (Customer Care Lead)", email: "care@unitesolar.in", phone: "9833322211", role: "CUSTOMER_CARE" },
-  { name: "Mahesh Kumar (Stock & Warehouse Manager)", email: "stock@unitesolar.in", phone: "9855566677", role: "STOCK_MANAGER" },
-  { name: "Rajesh Kothari (Franchise Partner)", email: "partner@unitesolar.in", phone: "9829012340", role: "FRANCHISE_PARTNER" }
+  { name: "Operations Admin", email: "admin@unitesolar.in", phone: "9829012345", role: "ADMIN" }
 ] as const;
 
 const SETTINGS = [

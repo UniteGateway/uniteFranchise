@@ -246,6 +246,7 @@ export type ViewMode =
   | "apply"
   | "crm"
   | "admin"
+  | "users"
   | "pilot"
   | "enterprise"
   | "partner_app"

@@ -8,13 +8,7 @@ import { Step5Investment } from "./Step5Investment";
 import { Step6PotentialTerritory } from "./Step6PotentialTerritory";
 import { Step7SalesAssessment } from "./Step7SalesAssessment";
 import { Step8ReviewSubmit } from "./Step8ReviewSubmit";
-import {
-  FileSpreadsheet,
-  CheckCircle2,
-  Sparkles,
-  RotateCcw,
-  TriangleAlert,
-} from "lucide-react";
+import { RotateCcw, TriangleAlert } from "lucide-react";
 import { api, ApiError, type ApiEnvelope } from "../../lib/api";
 import { PHOTO_TYPE_BY_SLOT, type ApiApplication } from "../../lib/adapters";
 import { ConfirmDialog } from "../ui/primitives";
@@ -285,74 +279,67 @@ export const MultiStepForm: React.FC<MultiStepFormProps> = ({
   };
 
   return (
-    <div className="bg-[var(--surface-2)] min-h-screen py-10 px-4">
-      <div className="container mx-auto max-w-4xl space-y-8">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[var(--surface)] p-6 rounded-[var(--r)] border border-[var(--line)] ">
+    <div className="min-h-screen bg-[var(--ground)] py-10 px-4 sm:py-14">
+      <div className="relative mx-auto max-w-[840px] space-y-6">
+        <div className="flex flex-col gap-4 border-b border-[var(--ink)] pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="text-[10px] font-semibold text-emerald-700 uppercase bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-              Unite Solar Onboarding Engine
-            </span>
-            <h1 className="text-2xl font-semibold text-slate-900 mt-1">
-              Franchise Application Form
+            <p className="eyebrow mb-3 flex items-center gap-2">
+              <span
+                className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)]"
+                aria-hidden="true"
+              />
+              Franchise application
+            </p>
+            <h1 className="font-display text-[clamp(1.7rem,3.5vw,2.35rem)] leading-[1.05] text-[var(--ink)]">
+              Eight steps. No account yet.
             </h1>
-            <p className="text-xs text-[var(--ink-3)]">
-              Draft ID: {formData.id} • Auto-saved locally
+            <p className="mt-2 text-[13.5px] text-[var(--ink-3)]">
+              Draft {formData.id} · saved in this browser until you submit
             </p>
           </div>
 
           <button
             type="button"
             onClick={handleResetForm}
-            className="text-xs font-semibold text-[var(--ink-3)] hover:text-slate-800 flex items-center gap-1 bg-[var(--surface-inset)] px-3 py-1.5 rounded-lg"
+            className="inline-flex h-10 items-center gap-1.5 rounded-[var(--r)] border border-[var(--line-strong)] px-3 text-[13px] font-medium text-[var(--ink-2)] hover:bg-[var(--surface)]"
           >
-            <RotateCcw className="w-3.5 h-3.5" /> Clear Draft
+            <RotateCcw className="h-3.5 w-3.5" /> Clear draft
           </button>
         </div>
 
-        {/* PROGRESS STEP INDICATOR BAR */}
         {/* Wraps rather than scrolling: at common widths the eighth step was clipped
             mid-word with no scroll affordance, which reads as broken, not scrollable. */}
-        <div className="bg-[var(--surface)] p-4 rounded-[var(--r)] border border-[var(--line)]">
-          <div className="flex flex-wrap items-center gap-2">
-            {stepsList.map((step, idx) => {
+        <div className="rounded-[var(--r)] border border-[var(--line)] bg-[var(--surface)] p-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {stepsList.map((step) => {
               const isDone = currentStep > step.num;
               const isCurrent = currentStep === step.num;
 
               return (
-                <React.Fragment key={step.num}>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentStep(step.num)}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-[var(--r)] text-xs font-semibold transition ${
-                      isCurrent
-                        ? "bg-emerald-600 text-white  shadow-emerald-600/20"
-                        : isDone
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-[var(--surface-inset)] text-[var(--ink-3)] hover:bg-slate-200"
-                    }`}
-                  >
-                    <span
-                      className={`w-5 h-5 rounded-full text-[10px] flex items-center justify-center ${
-                        isCurrent
-                          ? "bg-[var(--surface)] text-emerald-800 font-semibold"
-                          : isDone
-                            ? "bg-emerald-600 text-white"
-                            : "bg-slate-300 text-slate-700"
-                      }`}
-                    >
-                      {isDone ? "✓" : step.num}
-                    </span>
-                    <span>{step.name}</span>
-                  </button>
-                </React.Fragment>
+                <button
+                  key={step.num}
+                  type="button"
+                  onClick={() => setCurrentStep(step.num)}
+                  className={`flex items-center gap-2 rounded-[var(--r-sm)] px-2.5 py-1.5 text-[12.5px] font-medium transition ${
+                    isCurrent
+                      ? "bg-[var(--navy)] text-white"
+                      : isDone
+                        ? "bg-[var(--navy-50)] text-[var(--navy)]"
+                        : "text-[var(--ink-3)] hover:bg-[var(--surface-inset)]"
+                  }`}
+                >
+                  <span className="numeral text-[11px] opacity-80">
+                    {isDone ? "✓" : String(step.num).padStart(2, "0")}
+                  </span>
+                  <span>{step.name}</span>
+                </button>
               );
             })}
           </div>
         </div>
 
         {/* STEP CONTENT CONTAINER */}
-        <div className="bg-[var(--surface)] rounded-[var(--r)] p-6 sm:p-10 border border-[var(--line)] ">
+        <div className="rounded-[var(--r)] border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-10">
           {currentStep === 1 && (
             <Step1Profile
               data={formData.applicant}

@@ -194,7 +194,8 @@ export const createUserSchema = z
     email,
     password,
     phone: indianMobile.optional(),
-    role: role.optional()
+    role: role.optional(),
+    canProvisionPartners: z.boolean().optional()
   })
   .strict();
 
@@ -203,10 +204,13 @@ export const updateUserSchema = z
     name: personName.optional(),
     phone: indianMobile.nullish(),
     role: role.optional(),
-    status: z.enum(["ACTIVE", "SUSPENDED", "INACTIVE"]).optional()
+    status: z.enum(["ACTIVE", "SUSPENDED", "INACTIVE"]).optional(),
+    canProvisionPartners: z.boolean().optional()
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, "at least one field is required");
+
+export const setUserPasswordSchema = z.object({ password }).strict();
 
 // ---------------------------------------------------------------------------
 // Leads

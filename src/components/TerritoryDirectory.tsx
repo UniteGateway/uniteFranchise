@@ -5,21 +5,12 @@ import { api, type ApiEnvelope } from "../lib/api";
 import { toFranchiseTerritory } from "../lib/adapters";
 import { Pager } from "./ui/primitives";
 import {
-  MapPin,
-  Search,
-  Filter,
-  CheckCircle2,
-  Sparkles,
-  Award,
-  Users,
-  Building2,
-  ArrowRight,
-  TrendingUp,
-  Sun,
-  ShieldCheck,
-  Zap,
-  PhoneCall,
-} from "lucide-react";
+  LandingContainer,
+  LandingHeader,
+  LandingSection,
+  PrimaryCta,
+} from "./ui/landing";
+import { Search, CheckCircle2, Award } from "lucide-react";
 
 interface TerritoryDirectoryProps {
   onSelectView: (view: ViewMode) => void;
@@ -37,6 +28,7 @@ export const TerritoryDirectory: React.FC<TerritoryDirectoryProps> = ({
   const { user, hasRole } = useAuth();
   // Signed-in Unite staff, as opposed to a prospect browsing the public directory.
   const isStaff = Boolean(user) && !hasRole("FRANCHISE_PARTNER");
+  const isProspect = !user;
 
   const [activeTab, setActiveTab] = useState<"available" | "completed" | "all">(
     "available",
@@ -152,136 +144,87 @@ export const TerritoryDirectory: React.FC<TerritoryDirectoryProps> = ({
     onSelectView("apply");
   };
 
+  const tabClass = (on: boolean) =>
+    `h-10 rounded-[var(--r)] px-3.5 text-[13px] font-medium transition-colors ${
+      on
+        ? "bg-[var(--navy)] text-white"
+        : "border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--surface-inset)]"
+    }`;
+
+  const selectClass =
+    "h-10 rounded-[var(--r)] border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-[13px] text-[var(--ink)] outline-none focus:border-[var(--navy)]";
+
   return (
-    <div className="bg-slate-50 min-h-screen py-10 px-4">
-      <div className="container mx-auto max-w-6xl space-y-8">
-        {/* Header Title Section */}
-        <div className="text-center max-w-3xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-2 bg-emerald-100 text-emerald-800 text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider">
-            <MapPin className="w-4 h-4 text-emerald-600" />
-            <span>Unite Solar Franchise Allotment Network</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-semibold text-slate-900 tracking-tight">
-            Territory & Franchise Directory
-          </h1>
-          <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-            Explore{" "}
-            <strong className="text-slate-900">
-              Available District Master Rights
-            </strong>{" "}
-            (10 Lakhs) & <strong className="text-slate-900">Unit Stores</strong>{" "}
-            (5 Lakhs), or view active{" "}
-            <strong className="text-slate-900">
-              Completed Allotted Franchises
-            </strong>{" "}
-            across India.
-          </p>
+    <LandingSection inset>
+      <LandingContainer>
+        <LandingHeader
+          kicker="Territory directory"
+          title={
+            <>
+              Districts open,
+              <br />
+              and districts taken.
+            </>
+          }
+          lead={
+            isStaff
+              ? "Open districts are waiting to be allotted when you activate a franchise. Allotted rows show the partner already trading there. HQ does not apply."
+              : "Unit store (₹5 L) or district master rights (₹10 L). Allotted rows show the partner already trading there."
+          }
+          action={
+            <PrimaryCta onClick={() => onSelectView(isStaff ? "admin" : "apply")}>
+              {isStaff ? "Manage districts" : "Apply for a district"}
+            </PrimaryCta>
+          }
+        />
+
+        <div className="mb-8 grid gap-px overflow-hidden rounded-[var(--r)] border border-[var(--line)] bg-[var(--line)] sm:grid-cols-4">
+          {[
+            ["25%", "Service profit share"],
+            ["50%", "Bill-savings share"],
+            ["Leads", "Company leads shared"],
+            ["12.5%", "Inter-territorial"],
+          ].map(([figure, label]) => (
+            <div key={label} className="bg-[var(--surface)] px-5 py-4">
+              <p className="numeral text-[22px] leading-none text-[var(--navy)]">
+                {figure}
+              </p>
+              <p className="mt-1.5 text-[12.5px] text-[var(--ink-3)]">{label}</p>
+            </div>
+          ))}
         </div>
 
-        {/* Highlight Banner: District Rights Terms */}
-        <div className="p-6 sm:p-8 rounded-xl text-white shadow-sm border border-emerald-500/30 flex flex-col lg:flex-row items-center justify-between gap-6 bg-[var(--navy)]">
-          <div className="space-y-3 text-center lg:text-left max-w-2xl">
-            <div className="inline-flex items-center gap-2 bg-orange-500/20 text-[var(--accent-weak)] border border-orange-500/30 px-3 py-1 rounded-full text-xs font-bold">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>NEW: District Master Franchise Rights</span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-semibold">
-              Own Exclusive District Solar Rights (₹10 Lakhs)
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
-              <div className="bg-white/10 p-2.5 rounded-xl border border-white/10">
-                <span className="text-[var(--on-dark-accent)] font-extrabold text-sm block">
-                  25%
-                </span>
-                <span className="text-slate-300">Service Net Profit Share</span>
-              </div>
-              <div className="bg-white/10 p-2.5 rounded-xl border border-white/10">
-                <span className="text-[var(--on-dark-accent)] font-extrabold text-sm block">
-                  50%
-                </span>
-                <span className="text-slate-300">
-                  Power Bill Net Savings Share
-                </span>
-              </div>
-              <div className="bg-white/10 p-2.5 rounded-xl border border-white/10">
-                <span className="text-[var(--on-dark-amber)] font-extrabold text-sm block">
-                  Company Leads
-                </span>
-                <span className="text-slate-300">Revenue Shared</span>
-              </div>
-              <div className="bg-white/10 p-2.5 rounded-xl border border-white/10">
-                <span className="text-[var(--on-dark-accent)] font-extrabold text-sm block">
-                  12.5%
-                </span>
-                <span className="text-slate-300">
-                  Inter-Territorial Business
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Staff manage districts; prospects apply for them. Offering HQ an "Apply for
-                district rights" button made no sense — they grant the rights. */}
-          <div className="shrink-0 flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-            <button
-              onClick={() => onSelectView(isStaff ? "admin" : "apply")}
-              className="bg-[var(--cta)] hover:bg-[var(--cta-hover)] text-white font-bold px-6 py-3.5 rounded-lg text-xs uppercase tracking-wider shadow-sm shadow-orange-500/30 transition flex items-center justify-center gap-2"
-            >
-              <span>
-                {isStaff ? "Manage Districts" : "Apply For District Rights"}
-              </span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Tab Selection Bar & Filters */}
-        <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4 border-b border-slate-100 pb-4">
-            {/* Tabs */}
-            <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-lg w-full md:w-auto">
+        <div className="space-y-4 rounded-[var(--r)] border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-wrap gap-2">
               <button
+                type="button"
                 onClick={() => setActiveTab("available")}
-                className={`flex-1 md:flex-none px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 ${
-                  activeTab === "available"
-                    ? "bg-emerald-600 text-white shadow-md shadow-emerald-200"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={tabClass(activeTab === "available")}
               >
-                <Zap className="w-4 h-4" />
-                <span>Available Franchise List ({availableCount})</span>
+                Open ({availableCount})
               </button>
-
               <button
+                type="button"
                 onClick={() => setActiveTab("completed")}
-                className={`flex-1 md:flex-none px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 ${
-                  activeTab === "completed"
-                    ? "bg-slate-900 text-white shadow-md shadow-slate-300"
-                    : "text-[var(--ink-2)] hover:text-[var(--ink)]"
-                }`}
+                className={tabClass(activeTab === "completed")}
               >
-                <CheckCircle2 className="w-4 h-4 text-[var(--navy)]" />
-                <span>Completed Franchise List ({completedCount})</span>
+                Allotted ({completedCount})
               </button>
-
               <button
+                type="button"
                 onClick={() => setActiveTab("all")}
-                className={`flex-1 md:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
-                  activeTab === "all"
-                    ? "bg-slate-200 text-slate-900"
-                    : "text-[var(--ink-3)] hover:text-slate-900"
-                }`}
+                className={tabClass(activeTab === "all")}
               >
-                <span>All ({counts.total})</span>
+                All ({counts.total})
               </button>
             </div>
 
-            {/* Quick State & Rights Filters */}
-            <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto">
+            <div className="flex flex-wrap gap-2">
               <select
                 value={selectedState}
                 onChange={(e) => setSelectedState(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:ring-2 focus:ring-emerald-500 outline-none"
+                className={selectClass}
               >
                 {statesList.map((st) => (
                   <option key={st} value={st}>
@@ -293,7 +236,7 @@ export const TerritoryDirectory: React.FC<TerritoryDirectoryProps> = ({
               <select
                 value={selectedRightsFilter}
                 onChange={(e) => setSelectedRightsFilter(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:ring-2 focus:ring-emerald-500 outline-none"
+                className={selectClass}
               >
                 <option value="All Types">All Franchise Types</option>
                 <option value="District Rights (10L)">
@@ -304,175 +247,110 @@ export const TerritoryDirectory: React.FC<TerritoryDirectoryProps> = ({
             </div>
           </div>
 
-          {/* Search Bar */}
           <div className="relative">
-            <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-3)]" />
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-4)]" />
             <input
               type="text"
-              placeholder="Search by District, City, State, or Franchise Partner Name..."
+              placeholder="Search district, city, state, or partner"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-11 pr-4 py-3 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="h-11 w-full rounded-[var(--r)] border border-[var(--line-strong)] bg-[var(--surface)] pl-10 pr-4 text-[14px] text-[var(--ink)] placeholder:text-[var(--ink-4)] focus:border-[var(--navy)] focus:outline-none focus:ring-4 focus:ring-[var(--navy-50)]"
             />
           </div>
         </div>
 
-        {/* Territory Cards Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="mt-6 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {filteredTerritories.map((item) => {
             const isAvailable = item.status === "Available";
 
             return (
-              <div
+              <article
                 key={item.id}
-                className={`bg-white rounded-xl p-6 border transition shadow-sm hover:shadow-sm flex flex-col justify-between ${
-                  isAvailable
-                    ? "border-emerald-200 hover:border-emerald-400"
-                    : "border-slate-200 bg-slate-50/50"
-                }`}
+                className="flex flex-col justify-between rounded-[var(--r)] border border-[var(--line)] bg-[var(--surface)] p-5"
               >
-                <div className="space-y-4">
-                  {/* Card Header Tag & Status */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-1">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--ink-3)] block">
-                        {item.state}
-                      </span>
-                      <h3 className="text-xl font-semibold text-slate-900 leading-snug">
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="eyebrow">{item.state}</p>
+                      <h3 className="mt-1 font-display text-[22px] leading-tight text-[var(--ink)]">
                         {item.district}
                       </h3>
                     </div>
-
-                    <span
-                      className={`px-3 py-1 rounded-full text-[11px] font-bold border shrink-0 ${
-                        isAvailable
-                          ? "bg-emerald-50 text-emerald-800 border-emerald-300"
-                          : "bg-slate-900 text-[var(--on-dark-accent)] border-slate-800"
-                      }`}
-                    >
-                      {isAvailable ? "Available" : "Allotted Store"}
+                    <span className="shrink-0 text-[12px] font-medium text-[var(--navy)]">
+                      {isAvailable ? "Open" : "Allotted"}
                     </span>
                   </div>
 
-                  {/* Rights Badge */}
-                  <div className="flex items-center gap-2">
-                    <span className="bg-orange-50 text-[var(--warn)] border border-orange-200 text-xs font-extrabold px-3 py-1 rounded-xl flex items-center gap-1.5">
-                      <Award className="w-3.5 h-3.5" />
-                      <span>{item.rightsType}</span>
-                    </span>
-                  </div>
+                  <p className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-[var(--ink-2)]">
+                    <Award className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                    {item.rightsType}
+                  </p>
 
-                  {/* Status Specific Info */}
                   {isAvailable ? (
-                    <div className="bg-emerald-50/60 p-4 rounded-lg border border-emerald-100 space-y-2.5 text-xs text-slate-700">
-                      <div className="flex justify-between items-center">
-                        <span className="text-[var(--ink-3)] font-medium">
-                          Solar Irradiation:
-                        </span>
-                        <span className="font-bold text-emerald-800">
-                          {item.solarPotential}
-                        </span>
+                    <dl className="mt-4 space-y-2 border-t border-[var(--line)] pt-4 text-[13px]">
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-[var(--ink-3)]">Irradiation</dt>
+                        <dd className="text-[var(--ink)]">{item.solarPotential}</dd>
                       </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-[var(--ink-3)] font-medium">
-                          District Population:
-                        </span>
-                        <span className="font-bold text-slate-900">
-                          {item.districtPopulation}
-                        </span>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-[var(--ink-3)]">Population</dt>
+                        <dd className="text-[var(--ink)]">{item.districtPopulation}</dd>
                       </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-[var(--ink-3)] font-medium">
-                          HQ Active Leads Waiting:
-                        </span>
-                        <span className="font-extrabold text-orange-700 bg-orange-100 px-2 py-0.5 rounded-md">
-                          {item.activeCompanyLeads} Company Leads
-                        </span>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-[var(--ink-3)]">HQ leads waiting</dt>
+                        <dd className="numeral text-[var(--navy)]">
+                          {item.activeCompanyLeads}
+                        </dd>
                       </div>
-                      <div className="flex justify-between items-center pt-1 border-t border-emerald-200/60">
-                        <span className="text-[var(--ink-3)] font-medium">
-                          Monthly Revenue Potential:
-                        </span>
-                        <span className="font-semibold text-slate-900">
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-[var(--ink-3)]">Monthly potential</dt>
+                        <dd className="text-[var(--ink)]">
                           {item.monthlyRevenuePotential}
-                        </span>
+                        </dd>
                       </div>
-                    </div>
+                    </dl>
                   ) : (
-                    <div className="bg-slate-100 p-4 rounded-lg border border-slate-200 space-y-2 text-xs">
+                    <dl className="mt-4 space-y-2 border-t border-[var(--line)] pt-4 text-[13px]">
                       <div>
-                        <span className="text-[10px] text-[var(--ink-3)] uppercase font-bold block">
-                          Allotted Partner
-                        </span>
-                        <span className="font-semibold text-slate-900 text-sm">
+                        <dt className="eyebrow">Partner</dt>
+                        <dd className="mt-1 text-[var(--ink)]">
                           {item.allottedPartnerName}
-                        </span>
+                        </dd>
                       </div>
                       <div>
-                        <span className="text-[10px] text-[var(--ink-3)] uppercase font-bold block">
-                          Store Name
-                        </span>
-                        <span className="font-bold text-slate-800">
-                          {item.storeName}
-                        </span>
+                        <dt className="eyebrow">Store</dt>
+                        <dd className="mt-1 text-[var(--ink)]">{item.storeName}</dd>
                       </div>
                       <div>
-                        <span className="text-[10px] text-[var(--ink-3)] uppercase font-bold block">
-                          Address & Launch
-                        </span>
-                        <span className="text-slate-600 font-medium">
-                          {item.storeAddress} · Launch: {item.launchDate}
-                        </span>
+                        <dt className="eyebrow">Address</dt>
+                        <dd className="mt-1 text-[var(--ink-2)]">
+                          {item.storeAddress} · {item.launchDate}
+                        </dd>
                       </div>
-                    </div>
+                    </dl>
                   )}
 
-                  {/* Highlights Summary */}
-                  <div className="space-y-1.5 text-[11px] text-slate-600">
+                  <ul className="mt-4 space-y-1 text-[12.5px] text-[var(--ink-3)]">
                     {item.rightsType.includes("District") && (
                       <>
-                        <div className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>
-                            25% Net Profit Share on Commercial & EPC Projects
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>50% Share on Power Bill Net Savings</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>
-                            Company Lead Revenue Shared + 12.5%
-                            Inter-Territorial
-                          </span>
-                        </div>
+                        <li>25% net profit on commercial & EPC</li>
+                        <li>50% of power-bill net savings</li>
+                        <li>Company leads shared + 12.5% inter-territorial</li>
                       </>
                     )}
                     {item.rightsType.includes("Unit") && (
                       <>
-                        <div className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>
-                            20% Net Profit Share on Service & Installation
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>
-                            6% – 10% Margin on Solar Products & Accessories
-                          </span>
-                        </div>
+                        <li>20% net profit on service & installation</li>
+                        <li>6–10% margin on solar products</li>
                       </>
                     )}
-                  </div>
+                  </ul>
                 </div>
 
-                {/* Card Action Button */}
-                <div className="pt-4 mt-4 border-t border-slate-100">
-                  {isAvailable ? (
+                <div className="mt-5 border-t border-[var(--line)] pt-4">
+                  {isProspect && isAvailable ? (
                     <button
+                      type="button"
                       onClick={() =>
                         handleApplyClick(
                           item.district,
@@ -480,62 +358,76 @@ export const TerritoryDirectory: React.FC<TerritoryDirectoryProps> = ({
                           item.rightsType,
                         )
                       }
-                      className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center gap-2"
+                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[var(--r)] bg-[var(--navy)] text-[13.5px] font-medium text-white hover:bg-[var(--navy-700)]"
                     >
-                      <span>Apply For {item.district} Rights</span>
-                      <ArrowRight className="w-4 h-4" />
+                      Apply for {item.district}
                     </button>
-                  ) : (
-                    <div className="flex items-center justify-between text-xs font-bold text-[var(--ink-3)] bg-slate-200/60 p-2.5 rounded-xl">
-                      <span className="flex items-center gap-1.5 text-emerald-700">
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>Fully Allotted Territory</span>
+                  ) : isProspect && !isAvailable ? (
+                    <div className="flex items-center justify-between text-[12.5px] text-[var(--ink-3)]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2 className="h-4 w-4 text-[var(--navy)]" />
+                        Territory allotted
                       </span>
                       <button
+                        type="button"
                         onClick={() => onSelectView("apply")}
-                        className="text-emerald-700 underline hover:text-emerald-900"
+                        className="text-[var(--navy)] underline decoration-[var(--line-strong)] underline-offset-4 hover:decoration-[var(--navy)]"
                       >
-                        Inquire Nearby
+                        Nearby enquiry
                       </button>
+                    </div>
+                  ) : isStaff && isAvailable ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectView("admin")}
+                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[var(--r)] border border-[var(--line-strong)] bg-white text-[13.5px] font-medium text-[var(--ink)] hover:bg-[var(--surface-inset)]"
+                    >
+                      Allot from Admin HQ
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-[12.5px] text-[var(--ink-3)]">
+                      <CheckCircle2 className="h-4 w-4 text-[var(--navy)]" />
+                      Territory allotted
                     </div>
                   )}
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
 
-        <Pager
-          page={meta.page}
-          pages={meta.pages}
-          total={meta.total}
-          onPage={setPage}
-        />
+        <div className="mt-4">
+          <Pager
+            page={meta.page}
+            pages={meta.pages}
+            total={meta.total}
+            onPage={setPage}
+          />
+        </div>
 
         {filteredTerritories.length === 0 && (
-          <div className="bg-white rounded-xl p-12 text-center border border-slate-200 space-y-3">
-            <Search className="w-10 h-10 text-slate-300 mx-auto" />
-            <h3 className="text-lg font-bold text-slate-900">
-              No territories match your filter criteria
-            </h3>
-            <p className="text-[var(--ink-3)] text-xs max-w-md mx-auto">
-              Try searching with another district, city name, or state, or
-              submit a custom territory request.
+          <div className="mt-6 rounded-[var(--r)] border border-[var(--line)] bg-[var(--surface)] px-6 py-12 text-center">
+            <p className="text-[15px] font-medium text-[var(--ink)]">
+              No districts match these filters
+            </p>
+            <p className="mx-auto mt-1 max-w-md text-[13px] text-[var(--ink-3)]">
+              Try another district, city or state, or clear the filters.
             </p>
             <button
+              type="button"
               onClick={() => {
                 setSearchTerm("");
                 setSelectedState("All States");
                 setSelectedRightsFilter("All Types");
                 setActiveTab("all");
               }}
-              className="mt-2 px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold"
+              className="mt-4 inline-flex h-10 items-center rounded-[var(--r)] border border-[var(--line-strong)] px-4 text-[13px] font-medium text-[var(--ink)] hover:bg-[var(--surface-inset)]"
             >
-              Reset Filters
+              Reset filters
             </button>
           </div>
         )}
-      </div>
-    </div>
+      </LandingContainer>
+    </LandingSection>
   );
 };

@@ -6,6 +6,8 @@ export interface TokenPayload {
   email: string;
   role: string;
   name: string;
+  /** Fresh from profiles — not a JWT claim. Admins always provision; others need the flag. */
+  canProvisionPartners: boolean;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -54,7 +56,7 @@ export async function authenticateJWT(
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("id, name, email, role, status")
+      .select("id, name, email, role, status, can_provision_partners")
       .eq("id", data.user.id)
       .maybeSingle();
 
@@ -81,7 +83,8 @@ export async function authenticateJWT(
       userId: profile.id,
       email: profile.email ?? data.user.email ?? "",
       role: profile.role,
-      name: profile.name
+      name: profile.name,
+      canProvisionPartners: Boolean(profile.can_provision_partners)
     };
     req.accessToken = token;
 
@@ -110,7 +113,7 @@ export async function optionalAuth(
     if (data?.user) {
       const { data: profile } = await supabase
         .from("profiles")
-        .select("id, name, email, role, status")
+        .select("id, name, email, role, status, can_provision_partners")
         .eq("id", data.user.id)
         .maybeSingle();
 
@@ -119,7 +122,8 @@ export async function optionalAuth(
           userId: profile.id,
           email: profile.email ?? data.user.email ?? "",
           role: profile.role,
-          name: profile.name
+          name: profile.name,
+          canProvisionPartners: Boolean(profile.can_provision_partners)
         };
         req.accessToken = token;
       }
